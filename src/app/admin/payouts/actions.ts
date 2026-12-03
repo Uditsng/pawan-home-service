@@ -21,6 +21,8 @@ export interface AdminPayout {
   payout_number: string;
   partner_id: string;
   requested_amount: number;
+  gross_amount?: number | null;
+  deductions_amount?: number | null;
   status: AdminPayoutStatus;
   payment_method: string | null;
   payment_reference: string | null;
@@ -99,7 +101,8 @@ async function runPayoutAction(
 
   const { data, error } = await supabase.rpc(rpcName, rpcArgs);
   if (error || !data) {
-    return { success: false, error: error?.message ?? "Operation failed." };
+    if (error) console.error(`${rpcName} RPC error:`, error.message);
+    return { success: false, error: "Unable to process payout action right now. Please try again." };
   }
 
   const payload = (data as { success?: boolean; error?: string }) ?? {};
@@ -130,6 +133,8 @@ async function runPayoutAction(
   }
 
   revalidatePath("/admin/payouts");
+  revalidatePath("/partner/payouts");
+  revalidatePath("/partner/earnings");
   return { success: true };
 }
 
@@ -198,10 +203,17 @@ export async function markPaidAction(payoutId: string, payoutNumber: string, par
   const admin = await requireAdmin();
   const methodError = validateMethod(method || null);
   if (methodError) return { success: false, error: methodError };
+  const trimmedRef = reference.trim();
+  if (!trimmedRef) {
+    return { success: false, error: "Payment reference / UTR is required to mark a payout as paid." };
+  }
+  if (trimmedRef.length > 200) {
+    return { success: false, error: "Payment reference must be under 200 characters." };
+  }
 
   return runPayoutAction(
     "mark_partner_payout_paid",
-    { p_payout_id: payoutId, p_admin_id: admin.id, p_method: method || null, p_reference: reference.trim() || null },
+    { p_payout_id: payoutId, p_admin_id: admin.id, p_method: method || null, p_reference: trimmedRef },
     payoutNumber,
     partnerId,
     {
@@ -210,18 +222,19 @@ export async function markPaidAction(payoutId: string, payoutNumber: string, par
       body: `Your payout ${payoutNumber} has been paid. It should reflect in your account shortly.`,
       metadata: { payout_id: payoutId, payout_number: payoutNumber },
     },
-    { action: "STATUS_CHANGE", title: `Marked ${partnerName ?? ""} payout ${payoutNumber} as paid`, newData: { status: "paid", method: method || null, reference: reference.trim() || null } }
+    { action: "STATUS_CHANGE", title: `Marked ${partnerName ?? ""} payout ${payoutNumber} as paid`, newData: { status: "paid", method: method || null, reference: trimmedRef } }
   );
 }
 
 /** Admin cancels a requested/approved payout on behalf of a partner. */
 export async function cancelPayoutAction(payoutId: string, payoutNumber: string, partnerId: string, partnerName: string | null, reason: string) {
+  const admin = await requireAdmin();
   const reasonError = requireReason(reason);
   if (reasonError) return { success: false, error: reasonError };
 
   return runPayoutAction(
     "cancel_partner_payout_request",
-    { p_payout_id: payoutId, p_partner_id: partnerId, p_reason: reason.trim() },
+    { p_payout_id: payoutId, p_partner_id: admin.id, p_reason: reason.trim() },
     payoutNumber,
     partnerId,
     {
@@ -262,7 +275,10 @@ export async function addPayoutAdjustmentAction(input: {
     p_amount: amountNum,
     p_reason: input.reason.trim(),
   });
-  if (error || !data) return { success: false, error: error?.message ?? "Unable to add adjustment." };
+  if (error || !data) {
+    if (error) console.error("add_partner_payout_adjustment RPC error:", error.message);
+    return { success: false, error: "Unable to add adjustment right now. Please try again." };
+  }
 
   const payload = (data ?? {}) as { success?: boolean; error?: string };
   if (!payload.success) return { success: false, error: payload.error ?? "Unable to add adjustment." };

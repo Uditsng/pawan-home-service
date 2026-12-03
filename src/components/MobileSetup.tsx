@@ -273,16 +273,23 @@ export default function MobileSetup() {
           if (!data) return;
 
           let bookingId: unknown = data.booking_id;
+          let deepLink: unknown = data.deep_link;
           
-          if (!bookingId && data.metadata) {
+          if (data.metadata) {
+            let meta: Record<string, unknown> | null = null;
             if (typeof data.metadata === "string") {
               try {
-                bookingId = (JSON.parse(data.metadata) as Record<string, unknown>)?.booking_id;
+                meta = JSON.parse(data.metadata) as Record<string, unknown>;
               } catch {
                 // ignore
               }
-            } else {
-              bookingId = (data.metadata as Record<string, unknown>)?.booking_id;
+            } else if (typeof data.metadata === "object" && data.metadata !== null) {
+              meta = data.metadata as Record<string, unknown>;
+            }
+
+            if (meta) {
+              if (!bookingId && meta.booking_id) bookingId = meta.booking_id;
+              if (!deepLink && meta.deep_link) deepLink = meta.deep_link;
             }
           }
 
@@ -301,6 +308,25 @@ export default function MobileSetup() {
               routerRef.current.push("/admin/bookings");
             } else {
               routerRef.current.push(`/customer/bookings/${bookingIdStr}/tracking`);
+            }
+            return;
+          }
+
+          if (deepLink && typeof deepLink === "string") {
+            const trimmedLink = deepLink.trim();
+            if (trimmedLink.startsWith("/") && !trimmedLink.startsWith("//")) {
+              routerRef.current.push(trimmedLink);
+            } else if (trimmedLink.startsWith("http://") || trimmedLink.startsWith("https://")) {
+              try {
+                const parsedUrl = new URL(trimmedLink);
+                if (parsedUrl.origin === window.location.origin) {
+                  routerRef.current.push(parsedUrl.pathname + parsedUrl.search + parsedUrl.hash);
+                } else {
+                  window.open(trimmedLink, "_blank");
+                }
+              } catch {
+                // Ignore invalid URL
+              }
             }
           }
         };

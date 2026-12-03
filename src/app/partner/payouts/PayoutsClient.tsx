@@ -19,6 +19,7 @@ import {
 
 interface PayoutsClientProps {
   summary: PayoutSummary | null;
+  summaryError?: boolean;
   paymentDetails: PartnerPaymentDetail[];
   kycStatus: string | null;
   kycBank: KycBankInfo;
@@ -57,7 +58,7 @@ const METHOD_ICON: Record<PayoutPaymentMethod, string> = {
   OTHER: "payments",
 };
 
-export function PayoutsClient({ summary, paymentDetails, kycStatus, kycBank, fallbackMin }: PayoutsClientProps) {
+export function PayoutsClient({ summary, summaryError = false, paymentDetails, kycStatus, kycBank, fallbackMin }: PayoutsClientProps) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
@@ -178,13 +179,23 @@ export function PayoutsClient({ summary, paymentDetails, kycStatus, kycBank, fal
       {!summary ? (
         <div className="bg-surface-container-lowest rounded-4xl border border-outline-variant/15 p-10 flex flex-col items-center text-center gap-3">
           <div className="w-16 h-16 bg-secondary/15 rounded-2xl flex items-center justify-center">
-            <span className="material-symbols-outlined text-[#059669] text-3xl drop-shadow-sm">account_balance_wallet</span>
+            <span className="material-symbols-outlined text-[#059669] text-3xl drop-shadow-sm">
+              {summaryError ? "error" : "account_balance_wallet"}
+            </span>
           </div>
-          <p className="font-bold text-on-surface-variant">Payouts are not ready yet</p>
-          <p className="text-sm text-on-surface-variant/70 max-w-sm">
-            Your earnings ledger is being set up. Complete a booking and your earnings will appear here.
+          <p className="font-bold text-on-surface-variant">
+            {summaryError ? "Unable to load payouts right now" : "Payouts are not ready yet"}
           </p>
-          <div className="w-8 h-8 rounded-full border-2 border-primary border-t-transparent animate-spin" />
+          <p className="text-sm text-on-surface-variant/70 max-w-sm">
+            {summaryError
+              ? "Something went wrong while loading your payout summary. Please refresh and try again."
+              : "Your earnings ledger is being set up. Complete a booking and your earnings will appear here."}
+          </p>
+          {summaryError && (
+            <Button variant="primary" size="sm" onClick={() => router.refresh()}>
+              Retry
+            </Button>
+          )}
         </div>
       ) : !payoutEnabled ? (
         <div className="bg-surface-container-lowest rounded-4xl border border-outline-variant/15 p-10 flex flex-col items-center text-center gap-3">
@@ -233,9 +244,19 @@ export function PayoutsClient({ summary, paymentDetails, kycStatus, kycBank, fal
                     <StatusChip status={summary.current_payout.status} />
                   </div>
                   <p className="text-sm text-on-surface-variant mt-1">
-                    {inr(summary.current_payout.requested_amount)} requested on {formatDate(summary.current_payout.requested_at)}. We will verify
-                    your bank/giving details and release the payment shortly.
+                    {inr(summary.current_payout.requested_amount)} requested on {formatDate(summary.current_payout.requested_at)}.
+                    {summary.current_payout.status === "processing"
+                      ? " Your payment is currently being transferred."
+                      : summary.current_payout.status === "approved"
+                        ? " Approved — we are preparing your payment."
+                        : " We will verify your bank/payment details and release the payment shortly."}
                   </p>
+                  {Number(summary.current_payout.deductions_amount ?? 0) > 0 && (
+                    <p className="text-xs text-on-surface-variant/80 mt-1">
+                      Gross {inr(Number(summary.current_payout.gross_amount ?? 0))} − Deductions{" "}
+                      {inr(Number(summary.current_payout.deductions_amount ?? 0))}
+                    </p>
+                  )}
                   {summary.current_payout.rejection_reason && (
                     <p className="text-xs font-bold text-error mt-2">
                       {summary.current_payout.rejection_reason}

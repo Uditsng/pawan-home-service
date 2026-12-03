@@ -1,12 +1,17 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { NotificationImageUploadField } from "@/components/ui/NotificationImageUploadField";
-import { updateAdminNotification, sendNotificationCampaignAction, sendTestNotificationAction } from "../../actions";
+import {
+  updateAdminNotification,
+  sendNotificationCampaignAction,
+  sendTestNotificationAction,
+  searchUsersForNotificationAction,
+} from "../../actions";
 import { formatForCSV, formatForDateTimeLocal } from "@/utils/dateFormat";
 
 interface UserProfile {
@@ -14,6 +19,13 @@ interface UserProfile {
   full_name: string | null;
   email: string | null;
   role: string;
+}
+
+interface AudienceStats {
+  all: number;
+  customers: number;
+  partners: number;
+  admins: number;
 }
 
 interface Template {
@@ -52,7 +64,9 @@ interface Campaign {
 
 interface EditNotificationFormProps {
   campaign: Campaign;
-  users: UserProfile[];
+  audienceStats: AudienceStats;
+  adminUsers: UserProfile[];
+  initialSelectedUsers: UserProfile[];
   templates: Template[];
   services: ServiceItem[];
 }
@@ -82,7 +96,9 @@ function parseInitialDeepLink(dl = "") {
 
 export function EditNotificationForm({
   campaign,
-  users,
+  audienceStats,
+  adminUsers,
+  initialSelectedUsers,
   templates,
   services,
 }: EditNotificationFormProps) {
@@ -105,8 +121,39 @@ export function EditNotificationForm({
   // Audience States
   const [audienceType, setAudienceType] = useState(campaign.audience_type);
   const [selectedUserIds, setSelectedUserIds] = useState<string[]>(campaign.audience_filters?.userIds || []);
+  const [selectedUsers, setSelectedUsers] = useState<UserProfile[]>(initialSelectedUsers);
   const [userSearchTerm, setUserSearchTerm] = useState("");
+  const [searchResults, setSearchResults] = useState<UserProfile[]>([]);
+  const [isSearchingUsers, setIsSearchingUsers] = useState(false);
   const [showUserDropdown, setShowUserDropdown] = useState(false);
+
+  // Search users on demand when typing in Custom List
+  useEffect(() => {
+    const trimmed = userSearchTerm.trim();
+    if (trimmed.length < 2) return;
+
+    let isMounted = true;
+    const timer = setTimeout(async () => {
+      setIsSearchingUsers(true);
+      try {
+        const results = await searchUsersForNotificationAction(trimmed);
+        if (isMounted) {
+          setSearchResults((results || []) as UserProfile[]);
+        }
+      } catch (err) {
+        console.error("User search failed:", err);
+      } finally {
+        if (isMounted) {
+          setIsSearchingUsers(false);
+        }
+      }
+    }, 250);
+
+    return () => {
+      isMounted = false;
+      clearTimeout(timer);
+    };
+  }, [userSearchTerm]);
 
   // Delivery & Expiry States
   const [deliveryOption, setDeliveryOption] = useState<"now" | "schedule" | "draft">(
@@ -196,21 +243,15 @@ export function EditNotificationForm({
     }
   };
 
-  // Resolve total recipient count
+  // Resolve total recipient count via scalar audience stats
   const resolvedRecipientCount = useMemo(() => {
-    if (audienceType === "all") {
-      return users.length;
-    } else if (audienceType === "customers") {
-      return users.filter(u => u.role === "customer").length;
-    } else if (audienceType === "partners") {
-      return users.filter(u => u.role === "partner").length;
-    } else if (audienceType === "admins") {
-      return users.filter(u => u.role === "admin").length;
-    } else if (audienceType === "selected") {
-      return selectedUserIds.length;
-    }
+    if (audienceType === "all") return audienceStats.all;
+    if (audienceType === "customers") return audienceStats.customers;
+    if (audienceType === "partners") return audienceStats.partners;
+    if (audienceType === "admins") return audienceStats.admins;
+    if (audienceType === "selected") return selectedUserIds.length;
     return 0;
-  }, [audienceType, selectedUserIds, users]);
+  }, [audienceType, selectedUserIds, audienceStats]);
 
   // Handle Save / Submit
   const handleSaveClick = async (e: React.FormEvent) => {
@@ -330,11 +371,6 @@ export function EditNotificationForm({
     }
   };
 
-  const filteredUsers = users.filter(u => {
-    const searchStr = `${u.full_name || ""} ${u.email || ""}`.toLowerCase();
-    return searchStr.includes(userSearchTerm.toLowerCase()) && !selectedUserIds.includes(u.id);
-  });
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
       {/* ─── FORM (LEFT) ─── */}
@@ -446,91 +482,116 @@ export function EditNotificationForm({
 
         {/* ─── TARGET AUDIENCE CONSOLE ─── */}
         <Card variant="solid" className="p-6 space-y-4">
-          <h2 className="text-base font-bold text-primary font-headline">Audience Targeting</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-bold text-primary font-headline">Audience Targeting</h2>
+            <span className="text-[10px] text-on-surface-variant/60 font-mono font-bold">
+              Total Target: {resolvedRecipientCount.toLocaleString()} {audienceType === "all" ? "Users" : audienceType}
+            </span>
+          </div>
           
           <div>
             <label className="text-[10px] font-bold text-on-surface-variant/60 uppercase block mb-2">
               Select Audience Group
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-              {["all", "customers", "partners", "admins", "selected"].map(type => (
+              {[
+                { type: "all", label: "All Users", count: audienceStats.all },
+                { type: "customers", label: "Customers", count: audienceStats.customers },
+                { type: "partners", label: "Professionals", count: audienceStats.partners },
+                { type: "admins", label: "Admins", count: audienceStats.admins },
+                { type: "selected", label: "Custom List", count: selectedUserIds.length },
+              ].map(opt => (
                 <button
-                  key={type}
+                  key={opt.type}
                   type="button"
-                  onClick={() => setAudienceType(type)}
-                  className={`px-3 py-2 rounded-xl text-center text-xs font-bold transition-all border select-none cursor-pointer ${
-                    audienceType === type
+                  onClick={() => setAudienceType(opt.type)}
+                  className={`px-3 py-2.5 rounded-xl text-center text-xs font-bold transition-all border select-none cursor-pointer flex flex-col items-center justify-center gap-0.5 ${
+                    audienceType === opt.type
                       ? "bg-primary text-white border-primary shadow-xs"
                       : "bg-surface text-on-surface border-outline-variant/20 hover:border-primary"
                   }`}
                 >
-                  {type === "all" ? "All Users" :
-                   type === "customers" ? "Customers" :
-                   type === "partners" ? "Professionals" :
-                   type === "admins" ? "Admins" : "Custom List"}
+                  <span>{opt.label}</span>
+                  <span className={`text-[10px] font-mono ${audienceType === opt.type ? "text-white/80" : "text-on-surface-variant/60"}`}>
+                    ({opt.count.toLocaleString()})
+                  </span>
                 </button>
               ))}
             </div>
           </div>
 
+          {/* Selected Users Multi-Select */}
           {audienceType === "selected" && (
             <div className="space-y-3 pt-2">
               <label className="text-[10px] font-bold text-on-surface-variant/60 uppercase block">
-                Target Selected Users
+                Target Selected Users ({selectedUsers.length} selected)
               </label>
 
+              {/* Chips row */}
               <div className="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto p-1.5 bg-surface rounded-xl border border-outline-variant/10">
-                {selectedUserIds.length === 0 ? (
-                  <span className="text-[11px] text-on-surface-variant/40 italic p-1">No users selected. Search and add below.</span>
+                {selectedUsers.length === 0 ? (
+                  <span className="text-[11px] text-on-surface-variant/40 italic p-1">No users selected. Search by name or email below.</span>
                 ) : (
-                  selectedUserIds.map(uid => {
-                    const user = users.find(u => u.id === uid);
-                    return (
-                      <Badge key={uid} variant="primary" className="text-[10px] flex items-center gap-1">
-                        {user?.full_name || user?.email || "User"}
-                        <span
-                          className="material-symbols-outlined text-xs leading-none cursor-pointer hover:bg-primary/20 rounded-full"
-                          onClick={() => setSelectedUserIds(prev => prev.filter(item => item !== uid))}
-                        >
-                          close
-                        </span>
-                      </Badge>
-                    );
-                  })
+                  selectedUsers.map(user => (
+                    <Badge key={user.id} variant="primary" className="text-[10px] flex items-center gap-1">
+                      {user.full_name || user.email || "User"}
+                      <span className="text-[9px] opacity-70">({user.role})</span>
+                      <span
+                        className="material-symbols-outlined text-xs leading-none cursor-pointer hover:bg-primary/20 rounded-full"
+                        onClick={() => {
+                          setSelectedUserIds(prev => prev.filter(id => id !== user.id));
+                          setSelectedUsers(prev => prev.filter(u => u.id !== user.id));
+                        }}
+                      >
+                        close
+                      </span>
+                    </Badge>
+                  ))
                 )}
               </div>
 
+              {/* Search dropdown */}
               <div className="relative">
                 <span className="material-symbols-outlined absolute left-3 top-2.5 text-on-surface-variant/50 text-base">search</span>
                 <input
                   type="text"
-                  placeholder="Search user by name or email..."
+                  placeholder="Search user by name or email (min 2 chars)..."
                   value={userSearchTerm}
-                  onChange={(e) => { setUserSearchTerm(e.target.value); setShowUserDropdown(true); }}
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setUserSearchTerm(val);
+                    setShowUserDropdown(true);
+                    if (val.trim().length < 2) setSearchResults([]);
+                  }}
                   onFocus={() => setShowUserDropdown(true)}
                   className="w-full pl-9 pr-4 py-2.5 bg-surface rounded-xl border border-outline-variant/20 text-xs font-bold text-primary outline-none focus:border-secondary"
                 />
 
-                {showUserDropdown && userSearchTerm && (
+                {showUserDropdown && userSearchTerm.trim().length >= 2 && (
                   <div className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-surface-container-lowest border border-outline-variant/20 rounded-xl shadow-xl z-50 divide-y divide-outline-variant/10">
-                    {filteredUsers.length === 0 ? (
-                      <p className="p-3 text-xs text-on-surface-variant/50 italic">No users found.</p>
+                    {isSearchingUsers ? (
+                      <p className="p-3 text-xs text-on-surface-variant/50 italic">Searching users...</p>
+                    ) : searchResults.filter(u => !selectedUserIds.includes(u.id)).length === 0 ? (
+                      <p className="p-3 text-xs text-on-surface-variant/50 italic">No matching active users found.</p>
                     ) : (
-                      filteredUsers.slice(0, 10).map(u => (
-                        <button
-                          key={u.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedUserIds(prev => [...prev, u.id]);
-                            setUserSearchTerm("");
-                            setShowUserDropdown(false);
-                          }}
-                          className="w-full text-left px-4 py-2 hover:bg-surface-container-low text-xs font-bold text-primary flex justify-between"
-                        >
-                          <span>{u.full_name || "N/A"}</span>
-                          <span className="text-on-surface-variant/60 font-mono text-[10px] uppercase">({u.role})</span>
-                        </button>
-                      ))
+                      searchResults
+                        .filter(u => !selectedUserIds.includes(u.id))
+                        .map(u => (
+                          <button
+                            key={u.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedUserIds(prev => [...prev, u.id]);
+                              setSelectedUsers(prev => [...prev, u]);
+                              setUserSearchTerm("");
+                              setShowUserDropdown(false);
+                            }}
+                            className="w-full text-left px-4 py-2 hover:bg-surface-container-low text-xs font-bold text-primary flex justify-between items-center"
+                          >
+                            <span>{u.full_name || u.email || "N/A"}</span>
+                            <span className="text-on-surface-variant/60 font-mono text-[10px] uppercase">({u.role})</span>
+                          </button>
+                        ))
                     )}
                   </div>
                 )}
@@ -578,7 +639,7 @@ export function EditNotificationForm({
                 >
                   <option value="">-- Choose Service --</option>
                   {services.map(s => (
-                    <option key={s.id} value={s.id}>[{s.category.toUpperCase()}] {s.title}</option>
+                    <option key={s.id} value={s.id}>[{(s.category || "Service").toUpperCase()}] {s.title}</option>
                   ))}
                 </select>
               </div>
@@ -686,14 +747,14 @@ export function EditNotificationForm({
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
             <div>
               <label className="text-[10px] font-bold text-on-surface-variant/60 uppercase block mb-1">
-                Expires / Banner TTL
+                Campaign Expiration (Auto-Archive / Drop After)
               </label>
               <select
                 value={expiryOption}
                 onChange={(e) => setExpiryOption(e.target.value)}
                 className="w-full p-3 bg-surface rounded-xl border border-outline-variant/20 text-xs font-bold text-primary outline-none focus:border-secondary"
               >
-                <option value="never">Never Expire (TTL 48 Hours)</option>
+                <option value="never">Never Expire (Standard 48-Hour Delivery Window)</option>
                 <option value="1day">1 Day</option>
                 <option value="3days">3 Days</option>
                 <option value="7days">7 Days</option>
@@ -721,8 +782,13 @@ export function EditNotificationForm({
         {/* ─── TEST SEND TOOL ─── */}
         <Card variant="solid" className="p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-primary font-headline">Test Notification</h2>
-            <span className="text-[10px] text-on-surface-variant/50 font-bold uppercase">Before Sending Broadcast</span>
+            <div>
+              <h2 className="text-base font-bold text-primary font-headline">Test Notification</h2>
+              <p className="text-[10px] text-on-surface-variant/60 mt-0.5">
+                Dispatch a test alert safely to an administrator device before broadcasting.
+              </p>
+            </div>
+            <span className="text-[10px] text-on-surface-variant/50 font-bold uppercase">Admin Only</span>
           </div>
 
           <div className="flex gap-2">
@@ -731,16 +797,16 @@ export function EditNotificationForm({
               onChange={(e) => setTestUserId(e.target.value)}
               className="grow p-3 bg-surface rounded-xl border border-outline-variant/20 text-xs font-bold text-primary outline-none focus:border-secondary"
             >
-              <option value="">-- Choose User for Test --</option>
-              {users.map(u => (
-                <option key={u.id} value={u.id}>{u.full_name || u.email} ({u.role})</option>
+              <option value="">-- Choose Admin Account for Test --</option>
+              {adminUsers.map(u => (
+                <option key={u.id} value={u.id}>{u.full_name || u.email} (Admin)</option>
               ))}
             </select>
             <button
               type="button"
               onClick={handleSendTest}
               disabled={testSending || !title || !message}
-              className="px-4 py-2.5 bg-primary text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-[#0F172A] active:scale-95 disabled:opacity-50 transition-all shrink-0 cursor-pointer shadow-sm flex items-center justify-center gap-1.5"
+              className="px-4 py-2.5 bg-primary text-white text-[10px] font-black uppercase tracking-widest rounded-xl hover:bg-primary/90 active:scale-95 disabled:opacity-50 transition-all shrink-0 cursor-pointer shadow-sm flex items-center justify-center gap-1.5"
             >
               {testSending ? "Sending..." : "Send Test"}
             </button>

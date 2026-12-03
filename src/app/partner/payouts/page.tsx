@@ -20,6 +20,7 @@ export default async function PartnerPayoutsPage() {
     supabase
       .from("partner_payment_details")
       .select("*")
+      .eq("partner_id", user.id)
       .order("is_primary", { ascending: false }),
     supabase
       .from("profiles")
@@ -28,6 +29,10 @@ export default async function PartnerPayoutsPage() {
       .single(),
     fetchPlatformSettings(supabase),
   ]);
+
+  if (summaryResult.error) {
+    console.error("get_partner_payout_summary error:", summaryResult.error.message);
+  }
 
   const summary = (summaryResult.data ?? null) as PayoutSummary | null;
   const paymentDetails = (detailsResult.data ?? []) as PartnerPaymentDetail[];
@@ -43,6 +48,7 @@ export default async function PartnerPayoutsPage() {
   return (
     <PayoutsClient
       summary={summary}
+      summaryError={Boolean(summaryResult.error)}
       paymentDetails={paymentDetails}
       kycStatus={profileResult.data?.kyc_status ?? null}
       kycBank={kycBank}

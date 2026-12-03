@@ -148,28 +148,39 @@ export async function deleteTokenAction(
 
   const supabaseAdmin = createAdminClient();
 
-  // Prefer the explicitly supplied userId (needed for post-signout calls)
-  let userId = explicitUserId;
-  if (!userId) {
-    if (accessToken) {
-      const { data: authData } = await supabaseAdmin.auth.getUser(accessToken);
-      userId = authData?.user?.id;
-    } else {
-      const supabase = await createClient();
-      const { data: authData } = await supabase.auth.getUser();
-      userId = authData?.user?.id;
-    }
+  // Establish caller identity
+  let authenticatedUserId: string | null = null;
+  if (accessToken) {
+    const { data: authData } = await supabaseAdmin.auth.getUser(accessToken);
+    authenticatedUserId = authData?.user?.id || null;
+  } else {
+    const supabase = await createClient();
+    const { data: authData } = await supabase.auth.getUser();
+    authenticatedUserId = authData?.user?.id || null;
   }
 
-  if (!userId) {
-    console.warn("[notification-tokens] deleteTokenAction called with no userId and no active session — skipping.");
-    return { success: false, error: "Not authenticated." };
+  // Prevent cross-user deletion if explicitUserId is provided by an authenticated session
+  if (authenticatedUserId && explicitUserId && authenticatedUserId !== explicitUserId) {
+    console.warn("[notification-tokens] Mismatched explicitUserId and authenticated user in deleteTokenAction.");
+    return { success: false, error: "Unauthorized user token mismatch." };
+  }
+
+  const targetUserId = authenticatedUserId || explicitUserId;
+
+  if (!targetUserId) {
+    // If no userId could be established (e.g. unauthenticated post-signout cleanup),
+    // safely deactivate the device token rather than trusting arbitrary deletion.
+    await supabaseAdmin
+      .from("notification_tokens")
+      .update({ is_active: false, last_token_error_at: new Date().toISOString() })
+      .eq("fcm_token", fcmToken.trim());
+    return { success: true };
   }
 
   const { error } = await supabaseAdmin
     .from("notification_tokens")
     .delete()
-    .eq("user_id", userId)
+    .eq("user_id", targetUserId)
     .eq("fcm_token", fcmToken.trim());
 
   if (error) {
@@ -181,7 +192,7 @@ export async function deleteTokenAction(
   await supabaseAdmin
     .from("device_tokens")
     .delete()
-    .eq("user_id", userId)
+    .eq("user_id", targetUserId)
     .eq("device_token", fcmToken.trim());
 
   return { success: true };

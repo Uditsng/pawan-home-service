@@ -294,6 +294,50 @@ export default function NotificationBell() {
     }
   }
 
+  const handleNotificationItemClick = async (notif: AppNotification) => {
+    setIsOpen(false);
+    if (!notif.is_read) {
+      await markAsRead(notif.id);
+    }
+
+    const bookingId = notif.booking_id || (notif.metadata?.booking_id as string | undefined);
+    const deepLink =
+      (notif.metadata?.deep_link as string | undefined) ||
+      (notif.metadata?.deepLink as string | undefined);
+
+    console.log(`[Notification Pipeline] [7. TAP_ACTION] Source: Bell, BookingId: ${bookingId}, DeepLink: ${deepLink}, Type: ${notif.type}`);
+
+    if (bookingId) {
+      const path = pathname || "";
+      if (path.startsWith("/partner")) {
+        router.push("/partner/jobs");
+      } else if (path.startsWith("/admin")) {
+        router.push("/admin/bookings");
+      } else {
+        router.push(`/customer/bookings/${bookingId}/tracking`);
+      }
+      return;
+    }
+
+    if (deepLink && typeof deepLink === "string") {
+      const trimmedLink = deepLink.trim();
+      if (trimmedLink.startsWith("/") && !trimmedLink.startsWith("//")) {
+        router.push(trimmedLink);
+      } else if (trimmedLink.startsWith("http://") || trimmedLink.startsWith("https://")) {
+        try {
+          const parsedUrl = new URL(trimmedLink);
+          if (parsedUrl.origin === window.location.origin) {
+            router.push(parsedUrl.pathname + parsedUrl.search + parsedUrl.hash);
+          } else {
+            window.open(trimmedLink, "_blank");
+          }
+        } catch {
+          // ignore invalid URL
+        }
+      }
+    }
+  };
+
   async function deleteNotification(e: React.MouseEvent, notifId: string) {
     e.stopPropagation(); // Avoid triggering navigation/markRead on item button
     console.log(`[Notification Pipeline] [8. READ_STATE] NotificationId: ${notifId}, Action: DELETE`);
@@ -450,7 +494,8 @@ export default function NotificationBell() {
                 return (
                   <div
                     key={notif.id}
-                    className={`w-full flex items-start gap-3 px-5 py-3.5 border-b border-outline-variant/10 transition-colors hover:bg-surface-container-low/60 ${!notif.is_read ? "bg-secondary/5" : ""
+                    onClick={() => handleNotificationItemClick(notif)}
+                    className={`w-full flex items-start gap-3 px-5 py-3.5 border-b border-outline-variant/10 transition-colors hover:bg-surface-container-low/60 cursor-pointer ${!notif.is_read ? "bg-secondary/5" : ""
                       }`}
                   >
                     {/* Icon */}
@@ -466,34 +511,11 @@ export default function NotificationBell() {
                     {/* Content */}
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center justify-between gap-2 mb-0.5">
-                        <button
-                          onClick={async () => {
-                            setIsOpen(false);
-                            if (!notif.is_read) {
-                              await markAsRead(notif.id);
-                            }
-
-                            // Navigate based on type & metadata
-                            const bookingId = notif.booking_id || (notif.metadata?.booking_id as string | undefined);
-
-                            // Log structured pipeline stage 7 (User clicked notification/bell)
-                            console.log(`[Notification Pipeline] [7. TAP_ACTION] Source: Bell, BookingId: ${bookingId}, Type: ${notif.type}`);
-
-                            if (bookingId) {
-                              const path = pathname || "";
-                              if (path.startsWith("/partner")) {
-                                router.push("/partner/jobs");
-                              } else if (path.startsWith("/admin")) {
-                                router.push("/admin/bookings");
-                              } else {
-                                router.push(`/customer/bookings/${bookingId}/tracking`);
-                              }
-                            }
-                          }}
-                          className="text-left font-bold text-[13px] truncate cursor-pointer hover:underline text-primary flex-1"
+                        <span
+                          className="text-left font-bold text-[13px] truncate hover:underline text-primary flex-1 select-none"
                         >
                           {notif.title}
-                        </button>
+                        </span>
                         <div className="flex items-center gap-1.5">
                           {!notif.is_read && (
                             <span className="shrink-0 w-2 h-2 rounded-full bg-secondary" />
@@ -512,7 +534,21 @@ export default function NotificationBell() {
                       <p className="text-[12px] text-on-surface-variant/70 line-clamp-2 leading-relaxed">
                         {notif.body}
                       </p>
-                      <p className="text-[10px] text-on-surface-variant/40 mt-1 font-bold uppercase tracking-wider">
+
+                      {/* Banner Image Preview */}
+                      {Boolean(notif.metadata?.image_url || notif.metadata?.imageUrl) && (
+                        <div className="mt-2 w-full aspect-2/1 rounded-lg overflow-hidden border border-outline-variant/15 relative bg-surface-container">
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={String(notif.metadata?.image_url || notif.metadata?.imageUrl)}
+                            alt={notif.title}
+                            className="w-full h-full object-cover"
+                            loading="lazy"
+                          />
+                        </div>
+                      )}
+
+                      <p className="text-[10px] text-on-surface-variant/40 mt-1.5 font-bold uppercase tracking-wider">
                         {formatNotificationTimeWithFallback(notif.created_at)}
                       </p>
                     </div>

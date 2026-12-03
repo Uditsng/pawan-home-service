@@ -42,6 +42,32 @@ export async function GET(request: Request) {
   const now = new Date().toISOString();
 
   try {
+    // 0. Lease recovery: Find any stuck campaigns where lease has expired
+    const { data: stuckCampaigns } = await supabaseAdmin
+      .from("admin_notifications")
+      .select("id, title")
+      .eq("status", "sending")
+      .lte("lease_expires_at", now);
+
+    if (stuckCampaigns && stuckCampaigns.length > 0) {
+      for (const stuck of stuckCampaigns) {
+        const stillPending = await countPendingDeliveries(supabaseAdmin, stuck.id);
+        if (stillPending > 0) {
+          // Deliveries still queued or processing; renew lease to allow workers to finish
+          await supabaseAdmin
+            .from("admin_notifications")
+            .update({
+              lease_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+              updated_at: now,
+            })
+            .eq("id", stuck.id);
+        } else {
+          // All deliveries terminal or drained; finalize stats and mark completed
+          await refreshCampaignStats(supabaseAdmin, stuck.id);
+        }
+      }
+    }
+
     // 1. Find campaigns due for dispatch
     const { data: campaigns, error: fetchErr } = await supabaseAdmin
       .from("admin_notifications")
@@ -92,39 +118,48 @@ export async function GET(request: Request) {
         .eq("id", campaign.id);
 
       try {
-        // 3. Resolve target users
+        // 3. Resolve target users with paginated batching to exceed PostgREST default limit
         let targetUserIds: string[] = [];
         const audienceType = campaign.audience_type;
 
-        if (audienceType === "all") {
-          const { data: users } = await supabaseAdmin
-            .from("profiles")
-            .select("id")
-            .eq("status", "active");
-          targetUserIds = users?.map(u => u.id) || [];
-        } else if (audienceType === "customers") {
-          const { data: users } = await supabaseAdmin
-            .from("profiles")
-            .select("id")
-            .eq("role", "customer")
-            .eq("status", "active");
-          targetUserIds = users?.map(u => u.id) || [];
-        } else if (audienceType === "partners") {
-          const { data: users } = await supabaseAdmin
-            .from("profiles")
-            .select("id")
-            .eq("role", "partner")
-            .eq("status", "active");
-          targetUserIds = users?.map(u => u.id) || [];
-        } else if (audienceType === "admins") {
-          const { data: users } = await supabaseAdmin
-            .from("profiles")
-            .select("id")
-            .eq("role", "admin")
-            .eq("status", "active");
-          targetUserIds = users?.map(u => u.id) || [];
-        } else if (audienceType === "selected") {
+        if (audienceType === "selected") {
           targetUserIds = campaign.audience_filters?.userIds || [];
+        } else {
+          const batchSize = 1000;
+          let from = 0;
+          let hasMore = true;
+
+          while (hasMore) {
+            let query = supabaseAdmin
+              .from("profiles")
+              .select("id")
+              .eq("status", "active")
+              .order("id", { ascending: true })
+              .range(from, from + batchSize - 1);
+
+            if (audienceType === "customers") {
+              query = query.eq("role", "customer");
+            } else if (audienceType === "partners") {
+              query = query.eq("role", "partner");
+            } else if (audienceType === "admins") {
+              query = query.eq("role", "admin");
+            }
+
+            const { data: users, error: qErr } = await query;
+            if (qErr) throw qErr;
+            if (!users || users.length === 0) {
+              hasMore = false;
+            } else {
+              for (const u of users) {
+                targetUserIds.push(u.id);
+              }
+              if (users.length < batchSize) {
+                hasMore = false;
+              } else {
+                from += batchSize;
+              }
+            }
+          }
         }
 
         if (targetUserIds.length === 0) {
@@ -151,6 +186,7 @@ export async function GET(request: Request) {
         // 4. Enqueue recipient notifications (ledger-backed; FCM dispatch is
         //    handled by the inline drain below and the #/deliver worker).
         const chunkSize = 500;
+        const dispatchNonce = Date.now().toString();
         for (let i = 0; i < targetUserIds.length; i += chunkSize) {
           const chunk = targetUserIds.slice(i, i + chunkSize);
 
@@ -163,6 +199,7 @@ export async function GET(request: Request) {
               campaign_id: campaign.id,
               image_url: campaign.image_url || null,
               deep_link: campaign.deep_link || null,
+              dispatch_nonce: dispatchNonce,
             },
           });
         }

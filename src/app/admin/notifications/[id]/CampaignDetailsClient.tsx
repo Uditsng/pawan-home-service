@@ -63,13 +63,13 @@ interface UserProfile {
 interface CampaignDetailsClientProps {
   campaign: Campaign;
   logs: DeliveryLog[];
-  users: UserProfile[];
+  adminUsers: UserProfile[];
 }
 
 export function CampaignDetailsClient({
   campaign,
   logs,
-  users,
+  adminUsers,
 }: CampaignDetailsClientProps) {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
@@ -440,15 +440,17 @@ export function CampaignDetailsClient({
           
           <div className="space-y-3">
             <div>
-              <label className="text-[9px] font-bold text-on-surface-variant/60 uppercase block mb-1">Target User</label>
+              <label className="text-[9px] font-bold text-on-surface-variant/60 uppercase block mb-1">
+                Target Admin Account
+              </label>
               <select
                 value={testUserId}
                 onChange={(e) => setTestUserId(e.target.value)}
                 className="w-full p-3 bg-surface rounded-xl border border-outline-variant/20 text-xs font-bold text-primary outline-none focus:border-secondary"
               >
-                <option value="">-- Choose User for Test --</option>
-                {users.map(u => (
-                  <option key={u.id} value={u.id}>{u.full_name || u.email} ({u.role})</option>
+                <option value="">-- Choose Admin Account for Test --</option>
+                {adminUsers.map(u => (
+                  <option key={u.id} value={u.id}>{u.full_name || u.email} (Admin)</option>
                 ))}
               </select>
             </div>

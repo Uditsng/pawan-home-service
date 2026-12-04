@@ -12,7 +12,7 @@ const faqs = [
   },
   { 
     q: "Can I reschedule or cancel a confirmed booking?", 
-    a: "Yes. You can request booking reschedules or cancellations via the Customer Dashboard or by contacting customer support at +91 7408702019 at least 2 hours before the scheduled time slot. Cancellations within the 2-hour window may attract a penalty as per our Cancellation Policy." 
+    a: "Yes. You can request booking reschedules or cancellations via the Customer Dashboard or by contacting customer support at +91 7571002019 at least 2 hours before the scheduled time slot. Cancellations within the 2-hour window may attract a penalty as per our Cancellation Policy." 
   },
   { 
     q: "How are service professionals assigned to my booking?", 
@@ -40,7 +40,7 @@ const supportServices = [
 ];
 
 export default function ContactUsPage() {
-  const helplinePhone = "+917408702019";
+  const helplinePhone = "+917571002019";
   const helplineEmail = "phscustomercare15@gmail.com";
   
   const [openFaq, setOpenFaq] = useState<number | null>(null);
@@ -73,7 +73,7 @@ export default function ContactUsPage() {
         <section className="grid grid-cols-1 sm:grid-cols-3 gap-3 md:gap-4">
           {/* WhatsApp Support Card */}
           <a
-            href="https://wa.me/917408702019?text=Hello%20PHS%20Support%2C%20I%20need%20assistance"
+            href="https://wa.me/917571002019?text=Hello%20PHS%20Support%2C%20I%20need%20assistance"
             target="_blank"
             rel="noopener noreferrer"
             className="glass-panel rounded-2xl p-4 space-y-2.5 hover:-translate-y-0.5 hover:shadow-md transition-all duration-300 group block border border-emerald-500/20 bg-linear-to-br from-emerald-500/5 to-transparent"
@@ -110,7 +110,7 @@ export default function ContactUsPage() {
               <div className="min-w-0">
                 <h3 className="text-xs font-bold text-on-surface-variant/80 uppercase tracking-wider">Helpline Phone</h3>
                 <span className="text-xs sm:text-sm font-bold text-primary font-mono group-hover:text-blue-600 transition-colors block mt-0.5 truncate">
-                  +91 74087 02019
+                  +91 75710 02019
                 </span>
               </div>
             </div>
@@ -155,10 +155,10 @@ export default function ContactUsPage() {
               <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Entity Name</span>
               <span className="font-bold text-primary text-xs">PHS Cleaning Company (Sole Proprietorship)</span>
             </div>
-            {/* <div className="flex justify-between items-center border-b border-outline-variant/10 pb-1.5">
-              <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Proprietor Name</span>
-              <span className="font-bold text-primary text-xs">Pavan Kumar</span>
-            </div> */}
+            <div className="flex justify-between items-center border-b border-outline-variant/10 pb-1.5">
+              <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Director</span>
+              <span className="font-bold text-primary text-xs">Pooja Devi</span>
+            </div>
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-outline-variant/10 pb-1.5 gap-1 sm:gap-4">
               <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider shrink-0">Registered Office</span>
               <span className="font-semibold text-primary text-xs text-left sm:text-right max-w-md">
@@ -186,8 +186,8 @@ export default function ContactUsPage() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1 text-xs">
             <div className="bg-surface-container-lowest/60 p-3 rounded-xl border border-outline-variant/10">
               <p className="text-[9px] font-bold text-on-surface-variant/50 uppercase tracking-widest">Name & Designation</p>
-              <p className="font-bold text-primary mt-0.5">Pavan Kumar</p>
-              <p className="text-[10px] text-on-surface-variant font-semibold">Grievance & Compliance Officer</p>
+              <p className="font-bold text-primary mt-0.5">Pooja Devi</p>
+              <p className="text-[10px] text-on-surface-variant font-semibold">Director</p>
             </div>
             <div className="bg-surface-container-lowest/60 p-3 rounded-xl border border-outline-variant/10">
               <p className="text-[9px] font-bold text-on-surface-variant/50 uppercase tracking-widest">Contact Details</p>

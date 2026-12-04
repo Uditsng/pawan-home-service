@@ -18,10 +18,10 @@ export default function SupportClient() {
       label: "Business Entity",
       value: "PHS Cleaning Company (Sole Proprietorship)",
     },
-    // {
-    //   label: "Proprietor & Owner",
-    //   value: "Pavan Kumar",
-    // },
+    {
+      label: "Director",
+      value: "Pooja Devi",
+    },
     {
       label: "Registered Office Address",
       value: "C1-40, Gulmohar Vihar, Near Shivaji Pulia, Naubasta, Kanpur, Uttar Pradesh – 208014, India",
@@ -36,9 +36,9 @@ export default function SupportClient() {
     },
     {
       label: "Helpline Number",
-      value: "+91 7408702019",
+      value: "+91 7571002019",
       actionLabel: "Call Support",
-      actionHref: "tel:+917408702019",
+      actionHref: "tel:+917571002019",
       isCopyable: true,
     },
   ];

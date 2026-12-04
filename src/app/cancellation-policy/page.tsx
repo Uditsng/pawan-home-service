@@ -87,7 +87,7 @@ const sections: PolicySection[] = [
   },
   {
     title: "9. Service Quality Complaints",
-    content: "Customer satisfaction is important to us. If a customer is dissatisfied with the service provided, a complaint should be submitted through email (phscustomercare15@gmail.com) or phone (+91 7408702019). Customers are encouraged to report concerns as soon as possible after service completion."
+    content: "Customer satisfaction is important to us. If a customer is dissatisfied with the service provided, a complaint should be submitted through email (phscustomercare15@gmail.com) or phone (+91 7571002019). Customers are encouraged to report concerns as soon as possible after service completion."
   },
   {
     title: "10. Resolution of Service Quality Issues",
@@ -112,7 +112,7 @@ const sections: PolicySection[] = [
 ];
 
 export default function CancellationPolicyPage() {
-  const helplinePhone = "+917408702019";
+  const helplinePhone = "+917571002019";
   const helplineEmail = "phscustomercare15@gmail.com";
   
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -287,7 +287,7 @@ export default function CancellationPolicyPage() {
                     onClick={(e) => handlePhoneClick(e, helplinePhone)}
                     className="text-primary hover:text-secondary font-bold text-xs font-mono transition-colors"
                   >
-                    +91 74087 02019
+                    +91 75710 02019
                   </a>
                 </div>
               </div>

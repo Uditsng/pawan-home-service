@@ -136,7 +136,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             >
               <span className="material-symbols-outlined">menu</span>
             </button>
-            <h2 className="text-lg font-bold text-primary font-headline tracking-tight hidden sm:block">Welcome <span className="text-secondary font-bold text-xl">Pavan</span></h2>
+            <h2 className="text-lg font-bold text-primary font-headline tracking-tight hidden sm:block">Welcome <span className="text-secondary font-bold text-xl">Admin</span></h2>
           </div>
 
           <div className="flex items-center gap-3 md:gap-5">

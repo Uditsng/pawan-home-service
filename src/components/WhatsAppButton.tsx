@@ -2,7 +2,7 @@
 
 import React, { useState, useRef } from "react";
 
-const WHATSAPP_NUMBER = "917408702019";
+const WHATSAPP_NUMBER = "917571002019";
 const PREFILLED_MESSAGE = encodeURIComponent(
   "Hello PHS Team, I came from the PHS app for an enquiry."
 );

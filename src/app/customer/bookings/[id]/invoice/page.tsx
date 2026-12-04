@@ -107,8 +107,8 @@ export default async function InvoicePage({ params }: InvoicePageProps) {
     tagline: "Professional Home Services",
     logo_url: "/PHS.png",
     footer_text: "Thank you for choosing PHS Cleaning Company. We value your business!",
-    support_phone: "+91 98765 43210",
-    support_email: "support@phs.com",
+    support_phone: "+91 7571002019",
+    support_email: "phscustomercare15@gmail.com",
   };
   const customer = snapshot?.customer || {
     id: invoice.customer?.id || "",

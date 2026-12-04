@@ -38,7 +38,7 @@ const sections: PolicySection[] = [
 ];
 
 export default function ShippingPolicyPage() {
-  const helplinePhone = "+917408702019";
+  const helplinePhone = "+917571002019";
   const helplineEmail = "phscustomercare15@gmail.com";
   
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -165,8 +165,8 @@ export default function ShippingPolicyPage() {
                   <span className="font-bold text-primary text-xs">PHS Cleaning Company</span>
                 </div>
                 <div className="flex justify-between items-center border-b border-outline-variant/10 pb-2">
-                  <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Proprietor / Owner</span>
-                  <span className="font-bold text-primary text-xs">Pavan Kumar</span>
+                  <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Director</span>
+                  <span className="font-bold text-primary text-xs">Pooja Devi</span>
                 </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-outline-variant/10 pb-2 gap-1 sm:gap-4">
                   <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider shrink-0">Office Address</span>
@@ -191,7 +191,7 @@ export default function ShippingPolicyPage() {
                     onClick={(e) => handlePhoneClick(e, helplinePhone)}
                     className="text-primary hover:text-secondary font-bold text-xs font-mono transition-colors"
                   >
-                    +91 74087 02019
+                    +91 75710 02019
                   </a>
                 </div>
               </div>

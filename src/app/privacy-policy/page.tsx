@@ -752,7 +752,7 @@ const sections: PolicySection[] = [
         items: [
           "Official Privacy / Grievance Email: phscustomercare15@gmail.com",
           "Registered Business Address: C1-40, Gulmohar Vihar, Near Shivaji Pulia, Naubasta, Kanpur, Uttar Pradesh – 208014, India",
-          "Grievance Officer: Pavan Kumar (Sole Proprietor) — reachable at +91 74087 02019",
+          "Director: Pooja Devi — reachable at +91 75710 02019",
           "Response Timeframe: We acknowledge complaints within 72 hours and aim to resolve them within 15 days; complex issues may take up to 30 days",
           "Payment-Feature Escalation: For payment-related grievances, you may additionally approach your bank or the Reserve Bank of India's ombudsman scheme",
         ],
@@ -778,7 +778,7 @@ const sections: PolicySection[] = [
 ];
 
 export default function PrivacyPolicyPage() {
-  const helplinePhone = "+917408702019";
+  const helplinePhone = "+917571002019";
   const helplineEmail = "phscustomercare15@gmail.com";
 
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -933,8 +933,8 @@ export default function PrivacyPolicyPage() {
                             <span className="font-bold text-primary text-xs">PHS Cleaning Company</span>
                           </div>
                           <div className="flex justify-between items-center border-b border-outline-variant/10 pb-2">
-                            <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Grievance Officer</span>
-                            <span className="font-bold text-primary text-xs">Pavan Kumar</span>
+                            <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Director</span>
+                            <span className="font-bold text-primary text-xs">Pooja Devi</span>
                           </div>
                           <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-outline-variant/10 pb-2 gap-1 sm:gap-4">
                             <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider shrink-0">Office Address</span>
@@ -959,7 +959,7 @@ export default function PrivacyPolicyPage() {
                               onClick={(e) => handlePhoneClick(e, helplinePhone)}
                               className="text-primary hover:text-secondary font-bold text-xs font-mono transition-colors"
                             >
-                              +91 74087 02019
+                              +91 75710 02019
                             </a>
                           </div>
                         </div>

@@ -40,6 +40,108 @@ function handleDbError(error: unknown) {
 }
 
 /**
+ * Fetch audience segment counts via lightweight exact count queries.
+ * Prevents pulling thousands of user records into memory/payload.
+ */
+export async function getAdminAudienceStats(): Promise<{
+  all: number;
+  customers: number;
+  partners: number;
+  admins: number;
+}> {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  try {
+    const [allRes, custRes, partRes, adminRes] = await Promise.all([
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "active"),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "active").eq("role", "customer"),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "active").eq("role", "partner"),
+      supabase.from("profiles").select("id", { count: "exact", head: true }).eq("status", "active").eq("role", "admin"),
+    ]);
+
+    return {
+      all: allRes.count ?? 0,
+      customers: custRes.count ?? 0,
+      partners: partRes.count ?? 0,
+      admins: adminRes.count ?? 0,
+    };
+  } catch (err) {
+    console.error("[getAdminAudienceStats] Error fetching counts:", err);
+    return { all: 0, customers: 0, partners: 0, admins: 0 };
+  }
+}
+
+/**
+ * Fetch only active admin accounts for safe test notification dispatch.
+ * Prevents accidental blasts to real customers or service professionals.
+ */
+export async function getAdminTestRecipients() {
+  await requireAdmin();
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, email, role")
+    .eq("status", "active")
+    .eq("role", "admin")
+    .order("full_name", { ascending: true })
+    .limit(50);
+
+  if (error) {
+    console.error("[getAdminTestRecipients] Error:", error.message);
+    return [];
+  }
+  return data || [];
+}
+
+/**
+ * On-demand user search for custom recipient list targeting.
+ * Returns up to 15 matching active users without dumping the full database.
+ */
+export async function searchUsersForNotificationAction(query: string) {
+  await requireAdmin();
+  if (!query || query.trim().length < 2) return [];
+  const supabase = await createClient();
+  const sanitized = query.replace(/[,()"'\\%_]/g, "").trim();
+  if (!sanitized) return [];
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, email, role")
+    .eq("status", "active")
+    .or(`full_name.ilike.%${sanitized}%,email.ilike.%${sanitized}%`)
+    .order("full_name", { ascending: true })
+    .limit(15);
+
+  if (error) {
+    console.error("[searchUsersForNotificationAction] Error:", error.message);
+    return [];
+  }
+  return data || [];
+}
+
+/**
+ * Fetch user summaries by specific IDs for custom recipient chips.
+ */
+export async function getUsersByIdsAction(userIds: string[]) {
+  await requireAdmin();
+  if (!userIds || userIds.length === 0) return [];
+  const supabase = await createClient();
+
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, email, role")
+    .in("id", userIds.slice(0, 100));
+
+  if (error) {
+    console.error("[getUsersByIdsAction] Error:", error.message);
+    return [];
+  }
+  return data || [];
+}
+
+/**
  * Fetch all customers, partners, and admins for targeting
  */
 export async function getTargetAudienceUsers() {
@@ -57,7 +159,7 @@ export async function getTargetAudienceUsers() {
 }
 
 /**
- * Fetch categorized list of services for targeting (future-ready)
+ * Fetch categorized list of services for targeting (resolves true category name safely)
  */
 export async function getActiveServicesCatalog() {
   await requireAdmin();
@@ -65,12 +167,44 @@ export async function getActiveServicesCatalog() {
 
   const { data, error } = await supabase
     .from("services")
-    .select("id, title, category")
+    .select(`
+      id,
+      title,
+      category,
+      subcategories (
+        categories (
+          category_name
+        )
+      )
+    `)
     .eq("is_active", true)
     .order("title", { ascending: true });
 
-  if (error) throw new Error(error.message);
-  return data || [];
+  if (error) {
+    // Fallback to basic select if join fails
+    const { data: fallbackData, error: fbError } = await supabase
+      .from("services")
+      .select("id, title, category")
+      .eq("is_active", true)
+      .order("title", { ascending: true });
+
+    if (fbError) throw new Error(fbError.message);
+    return (fallbackData || []).map((s) => ({
+      id: s.id,
+      title: s.title,
+      category: s.category || "Service",
+    }));
+  }
+
+  return (data || []).map((s) => {
+    const sub = s.subcategories as unknown as { categories?: { category_name?: string } | null } | null;
+    const resolvedCat = sub?.categories?.category_name || s.category || "Service";
+    return {
+      id: s.id,
+      title: s.title,
+      category: resolvedCat,
+    };
+  });
 }
 
 /**
@@ -119,7 +253,10 @@ export async function getAdminNotifications(params: {
     if (audience) query = query.eq("audience_type", audience);
 
     if (search) {
-      query = query.or(`title.ilike.%${search}%,message.ilike.%${search}%`);
+      const cleanSearch = search.replace(/[,()"'\\%_]/g, " ").trim();
+      if (cleanSearch) {
+        query = query.or(`title.ilike.%${cleanSearch}%,message.ilike.%${cleanSearch}%`);
+      }
     }
 
     // Apply sorting
@@ -168,6 +305,44 @@ export async function getAdminNotificationDetails(id: string) {
 
   if (cError) handleDbError(cError);
 
+  // 1. Query modern notification_deliveries ledger first (joined with profiles)
+  const { data: deliveries, error: dError } = await supabase
+    .from("notification_deliveries")
+    .select(`
+      id,
+      notification_id,
+      user_id,
+      fcm_token,
+      platform,
+      status,
+      fcm_error_msg,
+      created_at,
+      user:profiles!notification_deliveries_user_id_fkey(full_name, email)
+    `)
+    .eq("campaign_id", id)
+    .order("created_at", { ascending: false })
+    .limit(100);
+
+  if (!dError && deliveries && deliveries.length > 0) {
+    const formattedLogs = deliveries.map((d) => ({
+      id: d.id,
+      notification_id: d.notification_id || id,
+      user_id: d.user_id,
+      device_token: d.fcm_token,
+      platform: d.platform,
+      status: d.status,
+      failure_reason: d.fcm_error_msg,
+      sent_at: d.created_at,
+      user: Array.isArray(d.user) ? d.user[0] : d.user,
+    }));
+
+    return {
+      campaign,
+      logs: formattedLogs,
+    };
+  }
+
+  // 2. Fallback to legacy notification_logs table for old historical campaigns
   const { data: logs, error: lError } = await supabase
     .from("notification_logs")
     .select(`
@@ -394,6 +569,7 @@ export async function sendTestNotificationAction(params: {
     type: "general",
     metadata: {
       is_test: true,
+      dispatch_nonce: Date.now().toString(),
       image_url: params.image_url || null,
       deep_link: params.deep_link || null,
     },
@@ -432,39 +608,44 @@ export async function sendNotificationCampaignAction(campaignId: string) {
     .eq("id", campaignId);
 
   try {
-    // 3. Resolve targeted audience
+    // 3. Resolve targeted audience in paginated batches to bypass PostgREST 1000-row cap
     let targetUserIds: string[] = [];
     const audienceType = campaign.audience_type;
 
-    if (audienceType === "all") {
-      const { data: users } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("status", "active");
-      targetUserIds = users?.map(u => u.id) || [];
-    } else if (audienceType === "customers") {
-      const { data: users } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("role", "customer")
-        .eq("status", "active");
-      targetUserIds = users?.map(u => u.id) || [];
-    } else if (audienceType === "partners") {
-      const { data: users } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("role", "partner")
-        .eq("status", "active");
-      targetUserIds = users?.map(u => u.id) || [];
-    } else if (audienceType === "admins") {
-      const { data: users } = await supabaseAdmin
-        .from("profiles")
-        .select("id")
-        .eq("role", "admin")
-        .eq("status", "active");
-      targetUserIds = users?.map(u => u.id) || [];
-    } else if (audienceType === "selected") {
+    if (audienceType === "selected") {
       targetUserIds = campaign.audience_filters?.userIds || [];
+    } else {
+      const batchSize = 1000;
+      let from = 0;
+      let hasMore = true;
+
+      while (hasMore) {
+        let userQuery = supabaseAdmin
+          .from("profiles")
+          .select("id")
+          .eq("status", "active")
+          .order("id", { ascending: true })
+          .range(from, from + batchSize - 1);
+
+        if (audienceType === "customers") {
+          userQuery = userQuery.eq("role", "customer");
+        } else if (audienceType === "partners") {
+          userQuery = userQuery.eq("role", "partner");
+        } else if (audienceType === "admins") {
+          userQuery = userQuery.eq("role", "admin");
+        }
+
+        const { data: users, error: userError } = await userQuery;
+        if (userError) throw userError;
+
+        if (users && users.length > 0) {
+          users.forEach((u) => targetUserIds.push(u.id));
+          from += batchSize;
+          if (users.length < batchSize) hasMore = false;
+        } else {
+          hasMore = false;
+        }
+      }
     }
 
     if (targetUserIds.length === 0) {
@@ -497,6 +678,7 @@ export async function sendNotificationCampaignAction(campaignId: string) {
     //    per-device status are recorded as notification_deliveries rows; the
     //    drain worker below / cron handles the actual FCM dispatch.
     const chunkSize = 500;
+    const dispatchNonce = Date.now().toString();
 
     for (let i = 0; i < targetUserIds.length; i += chunkSize) {
       const chunk = targetUserIds.slice(i, i + chunkSize);
@@ -509,6 +691,7 @@ export async function sendNotificationCampaignAction(campaignId: string) {
         type: "general",
         metadata: {
           campaign_id: campaign.id,
+          dispatch_nonce: dispatchNonce,
           image_url: campaign.image_url || null,
           deep_link: campaign.deep_link || null,
         },

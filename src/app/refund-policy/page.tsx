@@ -21,13 +21,13 @@ const sections: PolicySection[] = [
   },
   {
     title: "2. Business Operator Profile",
-    content: "PHS Cleaning Company is a Sole Proprietorship firm organized under Indian laws, owned and managed by Pavan Kumar.",
+    content: "PHS Cleaning Company is a Sole Proprietorship firm organized under Indian laws, owned and managed by its Director, Pooja Devi.",
     list: [
       "Company Trade Name: PHS Cleaning Company",
-      "Proprietor & Operator: Pavan Kumar",
+      "Director: Pooja Devi",
       "Address: C1-40, Gulmohar Vihar, Near Shivaji Pulia, Naubasta, Kanpur, Uttar Pradesh – 208014, India",
       "Billing Support Email: phscustomercare15@gmail.com",
-      "Billing Helpline Phone: +91 7408702019",
+      "Billing Helpline Phone: +91 7571002019",
       "Service Territory Limit: Kanpur Nagar, Uttar Pradesh, India"
     ]
   },
@@ -145,7 +145,7 @@ const sections: PolicySection[] = [
 ];
 
 export default function RefundPolicyPage() {
-  const helplinePhone = "+917408702019";
+  const helplinePhone = "+917571002019";
   const helplineEmail = "phscustomercare15@gmail.com";
   
   const [dropdownOpen, setDropdownOpen] = useState(false);
@@ -313,10 +313,10 @@ export default function RefundPolicyPage() {
                   <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Company</span>
                   <span className="font-bold text-primary text-xs">PHS Cleaning Company</span>
                 </div>
-                {/* <div className="flex justify-between items-center border-b border-outline-variant/10 pb-2">
-                  <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Billing Desk</span>
-                  <span className="font-bold text-primary text-xs">Pavan Kumar</span>
-                </div> */}
+                <div className="flex justify-between items-center border-b border-outline-variant/10 pb-2">
+                  <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Director</span>
+                  <span className="font-bold text-primary text-xs">Pooja Devi</span>
+                </div>
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-outline-variant/10 pb-2 gap-1 sm:gap-4">
                   <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider shrink-0">Office Address</span>
                   <span className="font-semibold text-primary text-xs text-left sm:text-right max-w-sm">
@@ -340,7 +340,7 @@ export default function RefundPolicyPage() {
                     onClick={(e) => handlePhoneClick(e, helplinePhone)}
                     className="text-primary hover:text-secondary font-bold text-xs font-mono transition-colors"
                   >
-                    +91 74087 02019
+                    +91 75710 02019
                   </a>
                 </div>
               </div>

@@ -377,7 +377,7 @@ function Table({ children }: { children: React.ReactNode }) {
 function TableHead({ children }: { children: React.ReactNode }) {
   return (
     <thead className="bg-surface-container/80">
-      <tr>{children}</tr>
+      {children}
     </thead>
   );
 }

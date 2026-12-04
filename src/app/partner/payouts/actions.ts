@@ -63,6 +63,7 @@ export interface PayoutSummary {
   processing: number;
   eligible: number;
   clawback_due: number;
+  restitution_due?: number;
   available: number;
   current_payout: PartnerPayoutEntry | null;
   earnings: PartnerPayoutEarning[];
@@ -136,6 +137,7 @@ export async function getPartnerPaymentDetailsAction(): Promise<PartnerPaymentDe
   const { data } = await supabase
     .from("partner_payment_details")
     .select("*")
+    .eq("partner_id", user.id)
     .order("is_primary", { ascending: false });
 
   return (data || []) as PartnerPaymentDetail[];
@@ -151,21 +153,33 @@ export async function requestPayoutAction(): Promise<{ success: boolean; error?:
   });
 
   if (rpcError) {
-    return { success: false, error: rpcError.message };
+    console.error("request_partner_payout RPC error:", rpcError.message);
+    return { success: false, error: "Unable to request a payout right now. Please try again." };
   }
 
-  const payload = (data ?? {}) as { success?: boolean; error?: string; amount?: number; payout_number?: string };
+  const payload = (data ?? {}) as {
+    success?: boolean;
+    error?: string;
+    amount?: number;
+    requested_amount?: number;
+    payout_number?: string;
+  };
 
   if (payload.success) {
+    const requestedAmount = Number(payload.requested_amount ?? payload.amount ?? 0);
     revalidatePath("/partner/payouts");
     revalidatePath("/partner/earnings");
+    revalidatePath("/admin/payouts");
     // Notify platform admins a payout has been requested for review.
     const label = "A payout request needs review";
-    const body = `₹${Number(payload.amount ?? 0).toLocaleString("en-IN")} requested. Approve, reject, or process it from Admin → Payouts.`;
-    void notifyAdmins(label, body, "payout_requested", {});
+    const body = `₹${requestedAmount.toLocaleString("en-IN")} requested (${payload.payout_number ?? "New payout"}). Approve, reject, or process it from Admin → Payouts.`;
+    void notifyAdmins(label, body, "payout_requested", {
+      deep_link: "/admin/payouts",
+      payout_number: payload.payout_number ?? "",
+    });
     return {
       success: true,
-      amount: Number(payload.amount ?? 0),
+      amount: requestedAmount,
       payoutNumber: payload.payout_number ?? "",
     };
   }
@@ -185,7 +199,8 @@ export async function cancelPayoutRequestAction(payoutId: string): Promise<{ suc
   });
 
   if (rpcError) {
-    return { success: false, error: rpcError.message };
+    console.error("cancel_partner_payout_request RPC error:", rpcError.message);
+    return { success: false, error: "Unable to cancel the payout right now. Please try again." };
   }
 
   const payload = (data ?? {}) as { success?: boolean; error?: string };
@@ -239,7 +254,8 @@ export async function savePaymentDetailAction(input: {
       .eq("partner_id", user.id);
 
     if (updateError) {
-      return { success: false, error: updateError.message };
+      console.error("savePaymentDetailAction update error:", updateError.message);
+      return { success: false, error: "Unable to update payment details right now." };
     }
   } else {
     const { error: insertError } = await supabase.from("partner_payment_details").insert({
@@ -247,7 +263,8 @@ export async function savePaymentDetailAction(input: {
       partner_id: user.id,
     });
     if (insertError) {
-      return { success: false, error: insertError.message };
+      console.error("savePaymentDetailAction insert error:", insertError.message);
+      return { success: false, error: "Unable to save payment details right now." };
     }
   }
 
@@ -263,11 +280,7 @@ export async function setPrimaryPaymentDetailAction(id: string): Promise<{ succe
   const { supabase, user, error } = await getAuthenticatedPartner();
   if (error || !user) return { success: false, error: error || "Not authenticated" };
 
-  await supabase
-    .from("partner_payment_details")
-    .update({ is_primary: false })
-    .eq("partner_id", user.id);
-
+  // Single-primary invariant is enforced atomically by tr_partner_payment_details_single_primary.
   const { error: updateError } = await supabase
     .from("partner_payment_details")
     .update({ is_primary: true })
@@ -275,7 +288,8 @@ export async function setPrimaryPaymentDetailAction(id: string): Promise<{ succe
     .eq("partner_id", user.id);
 
   if (updateError) {
-    return { success: false, error: updateError.message };
+    console.error("setPrimaryPaymentDetailAction error:", updateError.message);
+    return { success: false, error: "Unable to update primary payment method right now." };
   }
 
   revalidatePath("/partner/payouts");
@@ -294,7 +308,8 @@ export async function removePaymentDetailAction(id: string): Promise<{ success: 
     .eq("partner_id", user.id);
 
   if (deleteError) {
-    return { success: false, error: deleteError.message };
+    console.error("removePaymentDetailAction error:", deleteError.message);
+    return { success: false, error: "Unable to remove payment method right now." };
   }
 
   revalidatePath("/partner/payouts");

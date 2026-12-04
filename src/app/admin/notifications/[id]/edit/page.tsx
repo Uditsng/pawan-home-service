@@ -1,4 +1,11 @@
-import { getAdminNotificationDetails, getTargetAudienceUsers, getNotificationTemplates, getActiveServicesCatalog } from "../../actions";
+import {
+  getAdminNotificationDetails,
+  getAdminAudienceStats,
+  getAdminTestRecipients,
+  getUsersByIdsAction,
+  getNotificationTemplates,
+  getActiveServicesCatalog,
+} from "../../actions";
 import { EditNotificationForm } from "./EditNotificationForm";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +21,13 @@ interface UserProfile {
   full_name: string | null;
   email: string | null;
   role: string;
+}
+
+interface AudienceStats {
+  all: number;
+  customers: number;
+  partners: number;
+  admins: number;
 }
 
 interface Template {
@@ -54,22 +68,30 @@ export default async function EditNotificationPage({ params }: EditNotificationP
   const { id } = await params;
   
   let details: { campaign: Campaign } | null = null;
-  let users: UserProfile[] = [];
+  let audienceStats: AudienceStats = { all: 0, customers: 0, partners: 0, admins: 0 };
+  let adminUsers: UserProfile[] = [];
+  let initialSelectedUsers: UserProfile[] = [];
   let templates: Template[] = [];
   let services: ServiceItem[] = [];
   let isSchemaError = false;
 
   try {
-    const [fetchedDetails, fetchedUsers, fetchedTemplates, fetchedServices] = await Promise.all([
+    const [fetchedDetails, fetchedAudienceStats, fetchedAdminUsers, fetchedTemplates, fetchedServices] = await Promise.all([
       getAdminNotificationDetails(id),
-      getTargetAudienceUsers(),
+      getAdminAudienceStats(),
+      getAdminTestRecipients(),
       getNotificationTemplates(),
       getActiveServicesCatalog(),
     ]);
     details = fetchedDetails;
-    users = fetchedUsers;
-    templates = fetchedTemplates;
-    services = fetchedServices;
+    audienceStats = fetchedAudienceStats;
+    adminUsers = fetchedAdminUsers as UserProfile[];
+    templates = fetchedTemplates as Template[];
+    services = fetchedServices as ServiceItem[];
+
+    if (details?.campaign?.audience_filters?.userIds && details.campaign.audience_filters.userIds.length > 0) {
+      initialSelectedUsers = (await getUsersByIdsAction(details.campaign.audience_filters.userIds)) as UserProfile[];
+    }
   } catch (err) {
     console.error("[EditNotificationPage] Error loading campaign details:", err);
     isSchemaError = true;
@@ -118,7 +140,9 @@ export default async function EditNotificationPage({ params }: EditNotificationP
 
       <EditNotificationForm
         campaign={details.campaign}
-        users={users}
+        audienceStats={audienceStats}
+        adminUsers={adminUsers}
+        initialSelectedUsers={initialSelectedUsers}
         templates={templates}
         services={services}
       />

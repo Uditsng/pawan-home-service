@@ -71,7 +71,7 @@ const companyValues = [
 ];
 
 export default function AboutUsPage() {
-  const helplinePhone = "+917408702019";
+  const helplinePhone = "+917571002019";
   const helplineEmail = "phscustomercare15@gmail.com";
 
   return (
@@ -127,7 +127,7 @@ export default function AboutUsPage() {
               <h2 className="font-headline text-xs md:text-sm">Legal Identity & Structure</h2>
             </div>
             <p className="text-xs text-on-surface-variant leading-relaxed font-medium">
-              <strong>PHS Cleaning Company</strong> is a legally registered Sole Proprietorship established under Indian laws, owned and operated exclusively by <strong>Pavan Kumar</strong>.
+              <strong>PHS Cleaning Company</strong> is a legally registered Sole Proprietorship established under Indian laws, owned and operated exclusively by its <strong>Director, Pooja Devi</strong>.
               Unlike standard aggregator platforms, we act as the primary service provider, maintaining direct oversight, training, and accountability for every assigned professional.
             </p>
           </div>
@@ -256,10 +256,10 @@ export default function AboutUsPage() {
               <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Business Entity</span>
               <span className="font-bold text-primary text-xs">PHS Cleaning Company</span>
             </div>
-            {/* <div className="flex justify-between items-center border-b border-outline-variant/10 pb-1.5">
-              <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Owner / Proprietor</span>
-              <span className="font-bold text-primary text-xs">Pavan Kumar</span>
-            </div> */}
+            <div className="flex justify-between items-center border-b border-outline-variant/10 pb-1.5">
+              <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider">Director</span>
+              <span className="font-bold text-primary text-xs">Pooja Devi</span>
+            </div>
             <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center border-b border-outline-variant/10 pb-1.5 gap-1 sm:gap-4">
               <span className="text-on-surface-variant font-semibold text-[10px] uppercase tracking-wider shrink-0">Registered Office</span>
               <span className="font-semibold text-primary text-xs text-left sm:text-right max-w-md">
@@ -283,7 +283,7 @@ export default function AboutUsPage() {
                 onClick={(e) => handlePhoneClick(e, helplinePhone)}
                 className="text-primary hover:text-secondary font-bold text-xs font-mono transition-colors"
               >
-                +91 74087 02019
+                +91 75710 02019
               </a>
             </div>
           </div>

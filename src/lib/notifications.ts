@@ -160,10 +160,16 @@ export async function sendNotification(params: SendNotificationParams): Promise<
     // (e.g. partner rejection then reassignment of same booking) while still
     // preventing pure duplicates triggered by accidental double-calls.
     const timeBucket = Math.floor(Date.now() / (5 * 60 * 1000)); // 5-min window
+    const dispatchNonce = (metadata?.dispatch_nonce as string) || (metadata?.dispatchNonce as string) || null;
 
     // 1. Batch insert in-app notification records (Idempotent using dedup_key)
     const notificationRows = targets.map((userId) => {
-      const dedupKey = `${campaignId || bookingId || "global"}:${userId}:${type}:${version}:${timeBucket}`;
+      const scopeKey = campaignId
+        ? `campaign_${campaignId}_${dispatchNonce || timeBucket}`
+        : dispatchNonce
+          ? `${bookingId || "global"}_${dispatchNonce}`
+          : (bookingId || "global");
+      const dedupKey = `${scopeKey}:${userId}:${type}:${version}:${timeBucket}`;
       return {
         user_id: userId,
         title,
@@ -476,6 +482,14 @@ async function dispatchLedgerRows(
   for (const group of groups.values()) {
     const row = group[0];
     const bookingId = (row.notification_metadata?.booking_id as string) || null;
+    const imageUrl =
+      (row.notification_metadata?.image_url as string) ||
+      (row.notification_metadata?.imageUrl as string) ||
+      null;
+    const deepLink =
+      (row.notification_metadata?.deep_link as string) ||
+      (row.notification_metadata?.deepLink as string) ||
+      null;
     const priority = getNotificationPriority(row.notification_type);
     const ttlSeconds = getNotificationTtl(row.notification_type);
     const collapseKey = getCollapseKey(row.notification_type, bookingId);
@@ -499,10 +513,17 @@ async function dispatchLedgerRows(
       try {
         const st = await messaging.sendEachForMulticast({
           tokens,
-          notification: { title: row.notification_title, body: row.notification_body },
+          notification: {
+            title: row.notification_title,
+            body: row.notification_body,
+            ...(imageUrl ? { imageUrl } : {}),
+          },
           data: {
             type: row.notification_type,
             metadata: JSON.stringify(row.notification_metadata),
+            ...(imageUrl ? { image: imageUrl, imageUrl } : {}),
+            ...(deepLink ? { deep_link: deepLink, click_action: deepLink } : {}),
+            ...(bookingId ? { booking_id: bookingId } : {}),
           },
           android: {
             priority,
@@ -513,6 +534,7 @@ async function dispatchLedgerRows(
               icon: "ic_notification",
               color: "#002261",
               sound: channel.sound === "service_alert" ? "service_alert" : "default",
+              ...(imageUrl ? { imageUrl } : {}),
             },
           },
           apns: {
@@ -522,10 +544,15 @@ async function dispatchLedgerRows(
               ...(collapseKey ? { "apns-collapse-id": collapseKey } : {}),
             },
             payload: { aps: { sound: iosSound } },
+            ...(imageUrl ? { fcmOptions: { imageUrl } } : {}),
           },
           webpush: {
             headers: { Urgency: priority === "high" ? "high" : "normal", TTL: String(ttlSeconds) },
-            notification: { icon: "/PHS.png", badge: "/PHS.png" },
+            notification: {
+              icon: "/PHS.png",
+              badge: "/PHS.png",
+              ...(imageUrl ? { image: imageUrl } : {}),
+            },
           },
         });
         responses = st.responses;

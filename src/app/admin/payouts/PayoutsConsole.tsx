@@ -21,6 +21,7 @@ interface PayoutsConsoleProps {
   rows: PayoutAdminRow[];
   minPayout: number;
   payoutsEnabled: boolean;
+  loadError?: string | null;
 }
 
 const inr = (n: number) => `₹${(Number(n) || 0).toLocaleString("en-IN")}`;
@@ -58,17 +59,27 @@ const FILTERS: { key: AdminPayoutStatus | "all"; label: string }[] = [
   { key: "cancelled", label: "Cancelled" },
 ];
 
-function kycBankFields(kyc: unknown): { bank_name: string; account_no: string; ifsc: string } {
+function kycBankFields(kyc: unknown): {
+  bank_name: string;
+  account_no: string;
+  ifsc: string;
+  upi_id: string;
+  upi_number: string;
+  upi_qr_url: string;
+} {
   const doc = (kyc ?? {}) as Record<string, unknown>;
-  const str = (v: unknown) => (typeof v === "string" ? v : "");
+  const str = (v: unknown) => (typeof v === "string" ? v.trim() : "");
   return {
     bank_name: str(doc.bank_name),
     account_no: str(doc.bank_account_no),
     ifsc: str(doc.bank_ifsc),
+    upi_id: str(doc.upi_id),
+    upi_number: str(doc.upi_number),
+    upi_qr_url: str(doc.upi_qr_url),
   };
 }
 
-export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConsoleProps) {
+export function PayoutsConsole({ rows, minPayout, payoutsEnabled, loadError = null }: PayoutsConsoleProps) {
   const router = useRouter();
   const [filter, setFilter] = useState<AdminPayoutStatus | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -78,7 +89,7 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
   // Drawer form state
   const [rejectReason, setRejectReason] = useState("");
   const [cancelReason, setCancelReason] = useState("");
-  const [formAction, setFormAction] = useState<"" | "reject" | "process" | "mark_paid" | "cancel" | "adjust">("");
+  const [formAction, setFormAction] = useState<"" | "approve" | "reject" | "process" | "mark_paid" | "cancel" | "adjust">("");
   const [method, setMethod] = useState<AdminPaymentMethod>("BANK_TRANSFER");
   const [reference, setReference] = useState("");
   const [adjKind, setAdjKind] = useState<"clawback" | "restitution" | "admin">("clawback");
@@ -100,18 +111,27 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
 
   const selected = rows.find((r) => r.payout.id === selectedId) || null;
 
-  const showNotice = (kind: "success" | "error", text: string) => {
-    setNotice({ kind, text });
-    setTimeout(() => setNotice(null), 5000);
-  };
-
-  const refresh = (res: { success: boolean; error?: string | null }) => {
+  const resetDrawerForms = () => {
     setFormAction("");
     setRejectReason("");
     setCancelReason("");
     setReference("");
     setAdjReason("");
     setAdjAmount("");
+  };
+
+  const selectPayout = (id: string | null) => {
+    resetDrawerForms();
+    setSelectedId(id);
+  };
+
+  const showNotice = (kind: "success" | "error", text: string) => {
+    setNotice({ kind, text });
+    setTimeout(() => setNotice(null), 5000);
+  };
+
+  const refresh = (res: { success: boolean; error?: string | null }) => {
+    resetDrawerForms();
     if (res.success) {
       showNotice("success", "Payout updated.");
       router.refresh();
@@ -121,7 +141,14 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
   };
 
   const run = (fn: () => Promise<{ success: boolean; error?: string | null }>) => {
-    startTransition(async () => refresh(await fn()));
+    startTransition(async () => {
+      try {
+        refresh(await fn());
+      } catch (err) {
+        console.error("Payout action error:", err);
+        showNotice("error", "Unable to complete action. Please refresh and try again.");
+      }
+    });
   };
 
   return (
@@ -195,8 +222,29 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
         ))}
       </div>
 
+      {loadError && (
+        <div className="px-4 py-3 rounded-2xl border bg-error/10 border-error/25 text-error flex items-center gap-2.5 text-sm font-bold">
+          <span className="material-symbols-outlined text-base">error</span>
+          <span className="flex-1">{loadError}</span>
+          <Button variant="outline" size="sm" onClick={() => router.refresh()}>
+            Retry
+          </Button>
+        </div>
+      )}
+
       {/* Table */}
-      {filtered.length === 0 ? (
+      {loadError && filtered.length === 0 ? (
+        <div className="bg-surface-container-lowest rounded-4xl border border-error/20 p-10 flex flex-col items-center text-center gap-3">
+          <div className="w-16 h-16 bg-error/10 rounded-2xl flex items-center justify-center">
+            <span className="material-symbols-outlined text-error text-3xl">error</span>
+          </div>
+          <p className="font-bold text-on-surface">Failed to load payouts</p>
+          <p className="text-sm text-on-surface-variant/80 max-w-sm">{loadError}</p>
+          <Button variant="primary" size="sm" onClick={() => router.refresh()}>
+            Refresh
+          </Button>
+        </div>
+      ) : filtered.length === 0 ? (
         <div className="bg-surface-container-lowest rounded-4xl border border-outline-variant/15 p-10 flex flex-col items-center text-center gap-3">
           <div className="w-16 h-16 bg-secondary/15 rounded-2xl flex items-center justify-center">
             <span className="material-symbols-outlined text-[#059669] text-3xl drop-shadow-sm">payments</span>
@@ -222,7 +270,7 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
             {filtered.map((r) => (
               <button
                 key={r.payout.id}
-                onClick={() => setSelectedId(r.payout.id)}
+                onClick={() => selectPayout(r.payout.id)}
                 className="w-full grid grid-cols-2 md:grid-cols-[1.4fr_1fr_0.9fr_1fr_0.7fr_0.7fr] gap-3 px-5 py-4 text-left hover:bg-surface-container-low transition-colors cursor-pointer"
               >
                 <div className="col-span-2 md:col-span-1">
@@ -256,7 +304,7 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
       {/* Detail drawer */}
       {selected && (
         <div className="fixed inset-0 z-50">
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setSelectedId(null)} />
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => selectPayout(null)} />
           <div className="absolute right-0 top-0 bottom-0 w-full max-w-lg bg-surface-container-lowest shadow-2xl overflow-y-auto">
             {/* Drawer header */}
             <div className="sticky top-0 bg-primary text-white px-6 py-5 flex items-start justify-between gap-3">
@@ -269,7 +317,7 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
                 <div className="scale-90">
                   <Badge variant={STATUS_META[selected.payout.status]?.variant ?? "surface"}>{STATUS_META[selected.payout.status]?.label ?? selected.payout.status}</Badge>
                 </div>
-                <button onClick={() => setSelectedId(null)} className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors cursor-pointer">
+                <button onClick={() => selectPayout(null)} className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center hover:bg-white/20 transition-colors cursor-pointer">
                   <span className="material-symbols-outlined text-lg">close</span>
                 </button>
               </div>
@@ -301,7 +349,7 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
               {/* KYC bank details */}
               <section className="space-y-2">
                 <h3 className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Bank details (onboarding KYC)</h3>
-                <BankDetailsDisplay kyc={selected.partner.kyc_documents} />
+                <BankDetailsDisplay key={selected.partner.id} kyc={selected.partner.kyc_documents} />
               </section>
 
               {/* Payment receiving methods */}
@@ -325,6 +373,12 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
                 <h3 className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant">Payout detail</h3>
                 <div className="bg-surface rounded-2xl border border-outline-variant/10 p-4 divide-y divide-outline-variant/10 text-sm">
                   {[
+                    ...(selected.payout.gross_amount != null
+                      ? [["Gross earnings", inr(Number(selected.payout.gross_amount))]]
+                      : []),
+                    ...(Number(selected.payout.deductions_amount || 0) > 0
+                      ? [["Deductions settled", `-${inr(Number(selected.payout.deductions_amount))}`]]
+                      : []),
                     ["Requested", formatDate(selected.payout.requested_at)],
                     ["Approved", formatDate(selected.payout.approved_at)],
                     ["Processing", formatDate(selected.payout.processed_at)],
@@ -366,7 +420,7 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
                   {formAction === "" && (
                     <div className="flex flex-wrap gap-2">
                       {selected.payout.status === "requested" && (
-                        <Button variant="secondary" size="sm" disabled={isPending} onClick={() => run(() => approvePayoutAction(selected.payout.id, selected.payout.payout_number, selected.partner.id, selected.partner.full_name))}>
+                        <Button variant="secondary" size="sm" disabled={isPending} onClick={() => setFormAction("approve")}>
                           <span className="material-symbols-outlined text-sm mr-1">approval</span>Approve
                         </Button>
                       )}
@@ -393,6 +447,34 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
                       <Button variant="ghost" size="sm" disabled={isPending} onClick={() => setFormAction("adjust")}>
                         <span className="material-symbols-outlined text-sm mr-1">tune</span>Adjust ledger
                       </Button>
+                    </div>
+                  )}
+
+                  {formAction === "approve" && (
+                    <div className="bg-surface rounded-2xl border border-outline-variant/10 p-4 space-y-2">
+                      <p className="text-xs font-bold text-on-surface-variant">
+                        Confirm approving {selected.payout.payout_number} for {inr(Number(selected.payout.requested_amount))}?
+                      </p>
+                      <div className="flex gap-2">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          disabled={isPending}
+                          onClick={() =>
+                            run(() =>
+                              approvePayoutAction(
+                                selected.payout.id,
+                                selected.payout.payout_number,
+                                selected.partner.id,
+                                selected.partner.full_name
+                              )
+                            )
+                          }
+                        >
+                          Confirm approve
+                        </Button>
+                        <Button variant="ghost" size="sm" onClick={() => setFormAction("")}>Close</Button>
+                      </div>
                     </div>
                   )}
 
@@ -456,13 +538,17 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
                         value={reference}
                         onChange={(e) => setReference(e.target.value)}
                         className="w-full px-3 py-2.5 rounded-xl bg-surface-container-lowest border border-outline-variant/20 text-sm font-bold text-primary outline-none focus:ring-1 focus:ring-secondary"
-                        placeholder="Payment reference / note (optional)"
+                        placeholder={
+                          formAction === "mark_paid"
+                            ? "Payment reference / UTR (required)"
+                            : "Payment reference / note (optional)"
+                        }
                       />
                       <div className="flex gap-2">
                         <Button
                           variant={formAction === "mark_paid" ? "secondary" : "outline"}
                           size="sm"
-                          disabled={isPending}
+                          disabled={isPending || (formAction === "mark_paid" && !reference.trim())}
                           onClick={() =>
                             run(
                               formAction === "mark_paid"
@@ -547,17 +633,24 @@ export function PayoutsConsole({ rows, minPayout, payoutsEnabled }: PayoutsConso
 }
 
 function BankDetailsDisplay({ kyc }: { kyc: unknown }) {
+  const [revealAccount, setRevealAccount] = useState(false);
   const bank = kycBankFields(kyc);
-  const hasAny = bank.bank_name || bank.account_no || bank.ifsc;
+  const hasAny =
+    bank.bank_name ||
+    bank.account_no ||
+    bank.ifsc ||
+    bank.upi_id ||
+    bank.upi_number ||
+    bank.upi_qr_url;
   if (!hasAny) {
     return (
       <div className="bg-surface rounded-2xl border border-outline-variant/10 p-4 text-sm text-on-surface-variant">
-        No bank details found in onboarding KYC.
+        No bank or UPI details found in onboarding KYC.
       </div>
     );
   }
   return (
-    <div className="bg-surface rounded-2xl border border-outline-variant/10 p-4 space-y-1.5 text-sm">
+    <div className="bg-surface rounded-2xl border border-outline-variant/10 p-4 space-y-2 text-sm">
       {bank.bank_name && (
         <p className="flex justify-between gap-3">
           <span className="text-on-surface-variant font-bold">Bank</span>
@@ -565,16 +658,60 @@ function BankDetailsDisplay({ kyc }: { kyc: unknown }) {
         </p>
       )}
       {bank.account_no && (
-        <p className="flex justify-between gap-3">
+        <div className="flex justify-between items-center gap-3">
           <span className="text-on-surface-variant font-bold">Account no.</span>
-          <span className="font-bold text-on-surface text-right">•••• {bank.account_no.slice(-4)}</span>
-        </p>
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-on-surface font-mono">
+              {revealAccount ? bank.account_no : `•••• ${bank.account_no.slice(-4)}`}
+            </span>
+            <button
+              type="button"
+              onClick={() => setRevealAccount((v) => !v)}
+              className="text-primary hover:opacity-75 flex items-center cursor-pointer"
+              aria-label={revealAccount ? "Hide account number" : "Show account number"}
+            >
+              <span className="material-symbols-outlined text-base">
+                {revealAccount ? "visibility_off" : "visibility"}
+              </span>
+            </button>
+          </div>
+        </div>
       )}
       {bank.ifsc && (
         <p className="flex justify-between gap-3">
           <span className="text-on-surface-variant font-bold">IFSC</span>
-          <span className="font-bold text-on-surface text-right">{bank.ifsc}</span>
+          <span className="font-bold text-on-surface text-right font-mono">{bank.ifsc}</span>
         </p>
+      )}
+      {bank.upi_id && (
+        <p className="flex justify-between gap-3">
+          <span className="text-on-surface-variant font-bold">UPI ID (Profile)</span>
+          <span className="font-bold text-on-surface text-right">{bank.upi_id}</span>
+        </p>
+      )}
+      {bank.upi_number && (
+        <p className="flex justify-between gap-3">
+          <span className="text-on-surface-variant font-bold">UPI Phone</span>
+          <span className="font-bold text-on-surface text-right">{bank.upi_number}</span>
+        </p>
+      )}
+      {bank.upi_qr_url && (
+        <div className="flex justify-between items-center gap-3 pt-1">
+          <span className="text-on-surface-variant font-bold">UPI QR</span>
+          {/^https?:\/\//i.test(bank.upi_qr_url) ? (
+            <a
+              href={bank.upi_qr_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs font-bold text-primary hover:underline flex items-center gap-1"
+            >
+              <span className="material-symbols-outlined text-sm">qr_code</span>
+              View QR
+            </a>
+          ) : (
+            <span className="text-xs text-on-surface-variant truncate max-w-48">{bank.upi_qr_url}</span>
+          )}
+        </div>
       )}
     </div>
   );
@@ -585,8 +722,8 @@ function PaymentDetailRow({ detail }: { detail: AdminPaymentDetail }) {
   const label = detail.method === "BANK" ? "Bank" : detail.method === "UPI" ? "UPI ID" : detail.method === "QR" ? "QR code" : "Other";
   return (
     <div className="bg-surface rounded-2xl border border-outline-variant/10 p-3 flex items-center gap-3">
-      <div className="w-9 h-9 bg-secondary/15 rounded-xl flex items-center justify-center shrink-0">
-        <span className="material-symbols-outlined text-secondary text-lg drop-shadow-sm">{icon}</span>
+      <div className="w-9 h-9 bg-green-500/10 rounded-xl flex items-center justify-center shrink-0">
+        <span className="material-symbols-outlined text-[#059669] text-lg drop-shadow-sm">{icon}</span>
       </div>
       <div className="flex-1 min-w-0">
         <p className="font-bold text-on-surface text-sm truncate">{detail.label || label}</p>

@@ -1,7 +1,9 @@
+import { Suspense } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { Metadata } from "next";
 import { Badge } from "@/components/ui/Badge";
 import WalletAdminClient from "./WalletAdminClient";
+import WalletPagination from "./WalletPagination";
 import { requireAdmin } from "@/utils/supabase/auth-checks";
 import type { AdminWalletCustomer } from "./WalletAdminClient";
 import { formatBookingCreatedAt } from "@/utils/dateFormat";
@@ -42,36 +44,52 @@ const rechargeStatusVariant: Record<string, "warning" | "success" | "danger"> = 
   refunded:  "danger",
 };
 
-export default async function AdminWalletPage() {
+interface PageProps {
+  searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
+}
+
+export default async function AdminWalletPage({ searchParams }: PageProps) {
   await requireAdmin();
+  const resolvedParams = await searchParams;
+
+  const rPage = Math.max(1, parseInt(String(resolvedParams.r_page || "1"), 10) || 1);
+  const rLimit = Math.min(50, Math.max(5, parseInt(String(resolvedParams.r_limit || "15"), 10) || 15));
+  const rFrom = (rPage - 1) * rLimit;
+  const rTo = rFrom + rLimit - 1;
+
+  const txPage = Math.max(1, parseInt(String(resolvedParams.tx_page || "1"), 10) || 1);
+  const txLimit = Math.min(50, Math.max(5, parseInt(String(resolvedParams.tx_limit || "15"), 10) || 15));
+  const txFrom = (txPage - 1) * txLimit;
+  const txTo = txFrom + txLimit - 1;
+
   const supabase = await createClient();
 
-  const [profilesRes, rechargeCountRes, txCountRes, rechargesRes, txRes, customerRes] =
+  const [profilesRes, rechargesRes, txRes, customerRes] =
     await Promise.all([
       supabase
         .from("profiles")
         .select("wallet_balance, wallet_cash_balance, wallet_bonus_balance")
         .eq("role", "customer")
         .limit(10000),
-      supabase.from("wallet_recharges").select("id", { count: "exact" }),
-      supabase.from("wallet_transactions").select("id", { count: "exact" }),
       supabase
         .from("wallet_recharges")
         .select(
-          "id, amount, status, razorpay_payment_id, payment_method, failure_reason, created_at, profile:profiles!wallet_recharges_user_id_fkey(full_name, phone)"
+          "id, amount, status, razorpay_payment_id, payment_method, failure_reason, created_at, profile:profiles!wallet_recharges_user_id_fkey(full_name, phone)",
+          { count: "exact" }
         )
         .order("created_at", { ascending: false })
-        .limit(50),
+        .range(rFrom, rTo),
       supabase
         .from("wallet_transactions")
         .select(
-          "id, type, source, amount, balance_after, balance_type, description, created_at, profile:profiles!wallet_transactions_user_id_fkey(full_name, phone)"
+          "id, type, source, amount, balance_after, balance_type, description, created_at, profile:profiles!wallet_transactions_user_id_fkey(full_name, phone)",
+          { count: "exact" }
         )
         .order("created_at", { ascending: false })
-        .limit(50),
+        .range(txFrom, txTo),
       supabase
         .from("profiles")
-        .select("id, full_name, phone, wallet_balance, wallet_cash_balance, wallet_bonus_balance")
+        .select("id, full_name, phone, email, wallet_balance, wallet_cash_balance, wallet_bonus_balance")
         .eq("role", "customer")
         .order("wallet_balance", { ascending: false })
         .limit(300),
@@ -87,12 +105,16 @@ export default async function AdminWalletPage() {
   const totalWallet = allProfiles.reduce((s, p) => s + Number(p.wallet_balance ?? 0), 0);
   const fundedUsers = allProfiles.filter((p) => Number(p.wallet_balance ?? 0) > 0).length;
 
+  const totalRechargesCount = rechargesRes.count ?? 0;
+  const totalTxCount = txRes.count ?? 0;
+
   const recharges = (rechargesRes.data ?? []) as unknown as RechargeRecord[];
   const transactions = (txRes.data ?? []) as unknown as TxRecord[];
   const customers = ((customerRes.data ?? []) as unknown as {
     id: string;
     full_name: string | null;
     phone: string | null;
+    email: string | null;
     wallet_balance: number | null;
     wallet_cash_balance: number | null;
     wallet_bonus_balance: number | null;
@@ -100,6 +122,7 @@ export default async function AdminWalletPage() {
     id: c.id,
     full_name: c.full_name,
     phone: c.phone,
+    email: c.email,
     wallet_cash: Number(c.wallet_cash_balance ?? 0),
     wallet_bonus: Number(c.wallet_bonus_balance ?? 0),
     wallet_total: Number(c.wallet_balance ?? 0),
@@ -123,8 +146,8 @@ export default async function AdminWalletPage() {
     { label: "Cash Balance", value: `₹${totalCash.toLocaleString("en-IN")}`, icon: "payments", color: "text-[#059669]", bg: "bg-green-500/5" },
     { label: "Bonus Balance", value: `₹${totalBonus.toLocaleString("en-IN")}`, icon: "redeem", color: "text-[#059669]", bg: "bg-green-500/5" },
     { label: "Funded Users", value: fundedUsers, icon: "group", color: "text-primary", bg: "bg-primary/5" },
-    { label: "Top-ups", value: rechargeCountRes.count ?? 0, icon: "bolt", color: "text-primary", bg: "bg-primary/5" },
-    { label: "Transactions", value: txCountRes.count ?? 0, icon: "receipt_long", color: "text-primary", bg: "bg-primary/5" },
+    { label: "Top-ups", value: totalRechargesCount, icon: "bolt", color: "text-primary", bg: "bg-primary/5" },
+    { label: "Transactions", value: totalTxCount, icon: "receipt_long", color: "text-primary", bg: "bg-primary/5" },
   ];
 
   return (
@@ -227,6 +250,18 @@ export default async function AdminWalletPage() {
             </div>
           ))}
         </div>
+
+        {/* Recharges Pagination Footer */}
+        <Suspense fallback={null}>
+          <WalletPagination
+            currentPage={rPage}
+            pageSize={rLimit}
+            totalItems={totalRechargesCount}
+            itemName="recharges"
+            pageParam="r_page"
+            limitParam="r_limit"
+          />
+        </Suspense>
       </div>
 
       {/* Transactions + Adjustment */}
@@ -312,6 +347,18 @@ export default async function AdminWalletPage() {
               </div>
             ))}
           </div>
+
+          {/* Transactions Pagination Footer */}
+          <Suspense fallback={null}>
+            <WalletPagination
+              currentPage={txPage}
+              pageSize={txLimit}
+              totalItems={totalTxCount}
+              itemName="transactions"
+              pageParam="tx_page"
+              limitParam="tx_limit"
+            />
+          </Suspense>
         </div>
 
         <WalletAdminClient customers={customers} />

@@ -348,7 +348,7 @@ export default function PendingClient({
           )}
           <div className="mt-8 pt-6 border-t border-outline-variant/15 flex flex-col gap-3">
             <p className="text-xs text-on-surface-variant font-medium">
-              Need help? Call <a href="tel:7408702019" className="text-primary font-bold hover:underline">7408702019</a> or email{" "}
+              Need help? Call <a href="tel:7571002019" className="text-primary font-bold hover:underline">7571002019</a> or email{" "}
               <a href="mailto:phsapp0@gmail.com" className="text-primary font-bold hover:underline">phsapp0@gmail.com</a>
             </p>
             <LogoutButton variant="button" className="px-6 py-2 rounded-xl text-xs font-bold border border-outline-variant hover:bg-surface-container transition-colors bg-transparent text-on-surface-variant" />

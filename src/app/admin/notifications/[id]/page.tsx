@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Badge } from "@/components/ui/Badge";
-import { getAdminNotificationDetails, getTargetAudienceUsers } from "../actions";
+import { getAdminNotificationDetails, getAdminTestRecipients } from "../actions";
 import { CampaignDetailsClient } from "./CampaignDetailsClient";
 
 export const dynamic = "force-dynamic";
@@ -81,7 +81,7 @@ export default async function CampaignDetailsPage({ params }: CampaignDetailsPag
     return notFound();
   }
 
-  const users = await getTargetAudienceUsers();
+  const adminUsers = await getAdminTestRecipients();
 
   const { campaign, logs } = details;
 
@@ -118,7 +118,7 @@ export default async function CampaignDetailsPage({ params }: CampaignDetailsPag
         </div>
       </div>
 
-      <CampaignDetailsClient campaign={campaign} logs={logs} users={users} />
+      <CampaignDetailsClient campaign={campaign} logs={logs} adminUsers={adminUsers} />
     </div>
   );
 }

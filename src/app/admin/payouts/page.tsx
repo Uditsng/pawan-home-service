@@ -23,6 +23,10 @@ export default async function AdminPayoutsPage() {
     fetchPlatformSettings(supabase),
   ]);
 
+  if (reconResult.error) {
+    console.error("get_payout_reconciliation error:", reconResult.error.message);
+  }
+
   const reconciliation = (reconResult.data ?? null) as PayoutReconciliation | null;
 
   return (
@@ -30,6 +34,11 @@ export default async function AdminPayoutsPage() {
       rows={reconciliation?.rows ?? []}
       minPayout={platformSettings.partnerPayoutMin}
       payoutsEnabled={platformSettings.partnerPayoutsEnabled}
+      loadError={
+        reconResult.error
+          ? "Unable to load payout requests right now. Please refresh or try again shortly."
+          : null
+      }
     />
   );
 }

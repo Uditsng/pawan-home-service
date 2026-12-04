@@ -1,4 +1,9 @@
-import { getTargetAudienceUsers, getNotificationTemplates, getActiveServicesCatalog } from "../actions";
+import {
+  getAdminAudienceStats,
+  getAdminTestRecipients,
+  getNotificationTemplates,
+  getActiveServicesCatalog,
+} from "../actions";
 import { CreateNotificationForm } from "./CreateNotificationForm";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +13,13 @@ interface UserProfile {
   full_name: string | null;
   email: string | null;
   role: string;
+}
+
+interface AudienceStats {
+  all: number;
+  customers: number;
+  partners: number;
+  admins: number;
 }
 
 interface Template {
@@ -28,18 +40,21 @@ interface ServiceItem {
 }
 
 export default async function CreateNotificationPage() {
-  let users: UserProfile[] = [];
+  let audienceStats: AudienceStats = { all: 0, customers: 0, partners: 0, admins: 0 };
+  let adminUsers: UserProfile[] = [];
   let templates: Template[] = [];
   let services: ServiceItem[] = [];
   let isSchemaError = false;
 
   try {
-    const [fetchedUsers, fetchedTemplates, fetchedServices] = await Promise.all([
-      getTargetAudienceUsers(),
+    const [fetchedAudienceStats, fetchedAdminUsers, fetchedTemplates, fetchedServices] = await Promise.all([
+      getAdminAudienceStats(),
+      getAdminTestRecipients(),
       getNotificationTemplates(),
       getActiveServicesCatalog(),
     ]);
-    users = fetchedUsers as UserProfile[];
+    audienceStats = fetchedAudienceStats;
+    adminUsers = fetchedAdminUsers as UserProfile[];
     templates = fetchedTemplates as Template[];
     services = fetchedServices as ServiceItem[];
   } catch (err) {
@@ -75,7 +90,8 @@ export default async function CreateNotificationPage() {
         </div>
       ) : (
         <CreateNotificationForm
-          users={users}
+          audienceStats={audienceStats}
+          adminUsers={adminUsers}
           templates={templates}
           services={services}
         />

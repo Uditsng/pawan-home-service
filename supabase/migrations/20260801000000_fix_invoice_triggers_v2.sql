@@ -73,7 +73,7 @@ BEGIN
           "legal_name": "PHS Cleaning Company",
           "logo_url": "/PHS.png",
           "gst_number": "05AAACP9876M1ZX",
-          "support_phone": "+917408702019",
+          "support_phone": "+917571002019",
           "support_email": "phscustomercare15@gmail.com",
           "website": "https://www.phscleaningcompany.com",
           "address": "Kanpur Nagar, Uttar Pradesh, India",

@@ -31,7 +31,7 @@ export default async function CustomerHeader() {
   const firstName = profile.full_name ? profile.full_name.split(" ")[0] : "There";
 
   return (
-    <header className="sticky top-0 w-full max-w-full z-50 bg-surface/90 backdrop-blur-lg pt-safe overflow-hidden">
+    <header className="sticky top-0 w-full max-w-full z-50 bg-surface/90 backdrop-blur-lg pt-safe">
       <div className="flex justify-between items-center w-full px-3 sm:px-4 md:px-6 py-2.5 sm:py-3 md:py-4 max-w-7xl mx-auto gap-1.5 sm:gap-2">
         <div className="flex items-center gap-2 sm:gap-3 md:gap-6 min-w-0 flex-1">
           <Link href="/customer/dashboard" className="flex items-center shrink-0">

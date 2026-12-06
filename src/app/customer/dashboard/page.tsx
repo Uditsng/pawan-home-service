@@ -1,6 +1,6 @@
 import Image from "next/image";
 import BottomNav from "@/components/BottomNav";
-import { createClient } from "@/utils/supabase/server";
+import { createClient, getAuthenticatedUser, getDefaultUserAddress } from "@/utils/supabase/server";
 import DashboardGridClient from "./DashboardGridClient";
 import type { BannerItem } from "./DashboardCarousel";
 import { getCachedCategories } from "@/utils/supabase/cachedCategoryQueries";
@@ -12,22 +12,18 @@ import type { Offer } from "@/lib/types";
 
 export default async function CustomerDashboard() {
   const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  // Request-scoped: shared with CustomerHeader (React.cache).
+  const [user, defaultAddress] = await Promise.all([
+    getAuthenticatedUser(),
+    getDefaultUserAddress(),
+  ]);
 
   // Parallelize independent cached & user-specific queries
-  const [landingServices, categories, upcomingServices, settings, defaultAddressRes, offersResult, entitlementsRes, bannersRes] = await Promise.all([
+  const [landingServices, categories, upcomingServices, settings, offersResult, entitlementsRes, bannersRes] = await Promise.all([
     getCachedLandingServices(),
     getCachedCategories(),
     getCachedUpcomingServices(),
     getCachedPlatformSettings(),
-    user
-      ? supabase
-          .from('user_addresses')
-          .select('id, city, pincode, formatted_address')
-          .eq('user_id', user.id)
-          .eq('is_default', true)
-          .maybeSingle()
-      : Promise.resolve({ data: null }),
     supabase.from("offers").select("*").eq("status", "active").order("created_at", { ascending: false }).limit(6),
     user
       ? supabase.from("offer_entitlements").select("offer_id").eq("customer_id", user.id).limit(50)
@@ -48,8 +44,6 @@ export default async function CustomerDashboard() {
       categoryServiceCounts[catId] = (categoryServiceCounts[catId] || 0) + 1;
     }
   }
-
-  const defaultAddress = defaultAddressRes.data;
 
   // Carousel banners are admin-managed (see /admin/banners); order is preserved.
   const banners: BannerItem[] = ((bannersRes.data || []) as { title: string; image_url: string; link_url: string }[])

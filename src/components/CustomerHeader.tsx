@@ -1,4 +1,4 @@
-import { createClient } from "@/utils/supabase/server";
+import { getAuthenticatedUser, getServerProfile, getDefaultUserAddress } from "@/utils/supabase/server";
 import Image from "next/image";
 import Link from "next/link";
 import HeaderLocationDisplay from "./HeaderLocationDisplay";
@@ -6,28 +6,27 @@ import NotificationBell from "./NotificationBell";
 import CartHeaderButton from "./CartHeaderButton";
 
 export default async function CustomerHeader() {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
+  // These three helpers are request-scoped (React.cache), so the customer
+  // layout, this header, and the dashboard share one auth/profile/address
+  // fetch instead of each issuing their own.
+  const [user, serverProfile, defaultAddress] = await Promise.all([
+    getAuthenticatedUser(),
+    getServerProfile(),
+    getDefaultUserAddress(),
+  ]);
 
-  let profile = { full_name: "Guest", avatar_url: "" };
-  let defaultAddress: { label: string; city: string; formatted_address: string } | null = null;
+  const profile = {
+    full_name: serverProfile?.full_name || "Guest",
+    avatar_url: serverProfile?.avatar_url || "",
+  };
 
-  if (user) {
-    const { data } = await supabase.from('profiles').select('full_name, avatar_url').eq('id', user.id).single();
-    if (data) profile = data;
-
-    // Fetch user's default address
-    const { data: addressData } = await supabase
-      .from('user_addresses')
-      .select('label, city, formatted_address')
-      .eq('user_id', user.id)
-      .eq('is_default', true)
-      .single();
-
-    if (addressData) {
-      defaultAddress = addressData;
-    }
-  }
+  const headerAddress = defaultAddress
+    ? {
+        label: defaultAddress.label ?? "",
+        city: defaultAddress.city ?? "",
+        formatted_address: defaultAddress.formatted_address ?? "",
+      }
+    : null;
 
   const firstName = profile.full_name ? profile.full_name.split(" ")[0] : "There";
 
@@ -45,11 +44,11 @@ export default async function CustomerHeader() {
               priority
             />
           </Link>
-          <HeaderLocationDisplay defaultAddress={defaultAddress} />
+          <HeaderLocationDisplay defaultAddress={headerAddress} />
         </div>
         <div className="flex items-center gap-1.5 sm:gap-3 md:gap-4 shrink-0">
           <CartHeaderButton />
-          <NotificationBell />
+          <NotificationBell userId={user?.id ?? null} />
           <div className="w-8 h-8 sm:w-9 sm:h-9 md:w-10 md:h-10 rounded-full bg-surface-container-high overflow-hidden border border-outline-variant/20 flex items-center justify-center font-bold text-primary shrink-0 relative text-xs sm:text-sm">
             {profile.avatar_url ? (
               <Image src={profile.avatar_url} alt={firstName} fill className="object-cover" sizes="40px" />

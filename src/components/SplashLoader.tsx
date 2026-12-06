@@ -12,6 +12,8 @@ export default function SplashLoader() {
   useEffect(() => {
     if (hasShownSplash) return;
 
+    // Brief brand hold. This overlay used to block the UI for 3s; it now only
+    // bridges the gap between the native splash and the first painted frame.
     const displayTimer = setTimeout(() => {
       setIsFading(true);
 
@@ -25,10 +27,10 @@ export default function SplashLoader() {
         } catch {
           // Not on native or plugin unavailable — safe to ignore
         }
-      }, 500);
+      }, 300);
 
       return () => clearTimeout(removeTimer);
-    }, 2500);
+    }, 300);
 
     return () => clearTimeout(displayTimer);
   }, []);
@@ -38,7 +40,7 @@ export default function SplashLoader() {
   return (
     <div
       aria-hidden="true"
-      className={`fixed inset-0 z-9999 flex flex-col items-center justify-center bg-primary transition-opacity duration-500 ease-in-out pb-safe pt-safe ${
+      className={`fixed inset-0 z-9999 flex flex-col items-center justify-center bg-primary transition-opacity duration-300 ease-in-out pb-safe pt-safe ${
         isFading ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

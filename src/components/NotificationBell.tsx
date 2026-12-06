@@ -60,7 +60,7 @@ function formatNotificationTimeWithFallback(dateStr: string): string {
 
 const PAGE_SIZE = 15;
 
-export default function NotificationBell() {
+export default function NotificationBell({ userId: initialUserId = null }: { userId?: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   // Portal gate for role-aware in-app chimes (canonical CHANNELS source).
@@ -77,7 +77,7 @@ export default function NotificationBell() {
   const [loading, setLoading] = useState(false);
   const [hasMore, setHasMore] = useState(true);
   const [page, setPage] = useState(0);
-  const [userId, setUserId] = useState<string | null>(null);
+  const [userId, setUserId] = useState<string | null>(initialUserId);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const supabase = useMemo(() => createClient(), []);
@@ -136,13 +136,21 @@ export default function NotificationBell() {
     };
 
     const getInitialUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        setUserId(user.id);
-        fetchUnread(user.id);
+      // Server layouts pass the userId so we skip a network getUser() here.
+      // Fallback (client-only admin shell): read the local session, which is
+      // persisted locally and does not hit the Auth server. RLS still scopes
+      // every notification query to the real user.
+      if (initialUserId) {
+        fetchUnread(initialUserId);
+        return;
+      }
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.user) {
+        setUserId(session.user.id);
+        fetchUnread(session.user.id);
       }
     };
-    getInitialUser();
+    void getInitialUser();
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event: AuthChangeEvent, session: Session | null) => {
       if (session?.user) {
@@ -158,7 +166,7 @@ export default function NotificationBell() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [supabase]);
+  }, [supabase, initialUserId]);
 
   // ─── Realtime Postgres Changes Subscription ────────────────
   useEffect(() => {

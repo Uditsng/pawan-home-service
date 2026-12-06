@@ -1,16 +1,20 @@
 import Link from "next/link";
-import { createClient } from "@/utils/supabase/server";
+import { createClient, getAuthenticatedUser, getServerProfile } from "@/utils/supabase/server";
 import { redirect } from "next/navigation";
-import type { BookingWithDetails, PartnerProfile } from "@/lib/types";
-import { fetchPlatformSettings } from "@/lib/engines/platformSettingsEngine";
+import type { BookingWithDetails } from "@/lib/types";
+import { getCachedPlatformSettings } from "@/lib/engines/platformSettingsEngine";
 import { calculateCommissionBreakdown } from "@/lib/engines/commissionEngine";
 import ServiceCardThumbnail from "@/components/ServiceCardThumbnail";
 
+// Only the columns rendered on this page — avoids pulling JSONB/text fields
+// (pricing breakdowns, notes, form snapshots) that the dashboard never reads.
+const DASHBOARD_BOOKING_SELECT =
+  "id, status, total_amount, scheduled_date, address, city, latitude, longitude, service_id, customer_id, services:service_id(title, category, image_url, subcategories(icon_name)), customer:customer_id(full_name)" as const;
+
 export default async function PartnerDashboardPage() {
   const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Request-scoped: shared with PartnerHeaderSlot (React.cache).
+  const user = await getAuthenticatedUser();
 
   if (!user) redirect("/login");
 
@@ -24,7 +28,7 @@ export default async function PartnerDashboardPage() {
 
   // ─── Parallelize ALL queries (~1.5s savings) ───────────────
   const [
-    profileResult,
+    profile,
     activeJobResult,
     todayCompletedResult,
     nextAssignedResult,
@@ -32,16 +36,12 @@ export default async function PartnerDashboardPage() {
     weeklyResult,
     platformSettings,
   ] = await Promise.all([
-    // Partner profile (select only used columns)
-    supabase
-      .from("profiles")
-      .select("id, full_name, avatar_url, rating_avg, acceptance_rate, jobs_cancelled_count, status")
-      .eq("id", user.id)
-      .single(),
+    // Partner profile (shared request-scoped query)
+    getServerProfile(),
     // Current active job (in_progress)
     supabase
       .from("bookings")
-      .select("*, services:service_id(title, category, image_url, subcategories(icon_name)), customer:customer_id(full_name)")
+      .select(DASHBOARD_BOOKING_SELECT)
       .eq("partner_id", user.id)
       .eq("status", "in_progress")
       .limit(1)
@@ -56,7 +56,7 @@ export default async function PartnerDashboardPage() {
     // Next auto-assigned job (confirmed)
     supabase
       .from("bookings")
-      .select("*, services:service_id(title, category, image_url, subcategories(icon_name)), customer:customer_id(full_name)")
+      .select(DASHBOARD_BOOKING_SELECT)
       .eq("partner_id", user.id)
       .eq("status", "confirmed")
       .order("scheduled_date", { ascending: true })
@@ -65,7 +65,7 @@ export default async function PartnerDashboardPage() {
     // Upcoming scheduled jobs
     supabase
       .from("bookings")
-      .select("*, services:service_id(title, category, image_url, subcategories(icon_name))")
+      .select(DASHBOARD_BOOKING_SELECT)
       .eq("partner_id", user.id)
       .in("status", ["confirmed", "accepted", "in_progress"])
       .order("scheduled_date", { ascending: true })
@@ -77,14 +77,13 @@ export default async function PartnerDashboardPage() {
       .eq("partner_id", user.id)
       .eq("status", "completed")
       .gte("completed_at", weekStart.toISOString()),
-    fetchPlatformSettings(supabase),
+    getCachedPlatformSettings(),
   ]);
 
-  const profile = profileResult.data as PartnerProfile | null;
-  const activeJob = activeJobResult.data as BookingWithDetails | null;
+  const activeJob = activeJobResult.data as unknown as BookingWithDetails | null;
   const todayCompleted = todayCompletedResult.data;
-  const nextAssignedJob = nextAssignedResult.data as BookingWithDetails | null;
-  const upcomingJobs = (upcomingResult.data || []) as BookingWithDetails[];
+  const nextAssignedJob = nextAssignedResult.data as unknown as BookingWithDetails | null;
+  const upcomingJobs = (upcomingResult.data || []) as unknown as BookingWithDetails[];
   const weeklyJobsCount = weeklyResult.count;
 
   const commissionPercent = platformSettings.platformCommission;

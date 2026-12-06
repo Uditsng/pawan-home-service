@@ -38,6 +38,13 @@ interface AdminDashboardMetrics {
   suspended_partner_count?: number | null;
   fleet_utilization?: number | null;
   customer_count?: number | null;
+  total_hourly_bookings?: number | null;
+  total_extensions?: number | null;
+  extension_approved_count?: number | null;
+  extension_resolved_count?: number | null;
+  extension_revenue?: number | null;
+  avg_booking_duration?: number | null;
+  avg_extended_duration?: number | null;
   recent_bookings?: RecentBooking[] | null;
 }
 
@@ -46,74 +53,26 @@ interface AdminDashboardMetrics {
 export default async function AdminDashboardPage() {
   const supabase = await createClient();
 
-  // Fetch all metrics and stats in parallel to prevent database waterfall
-  const [
-    metricsRes,
-    totalHourlyRes,
-    totalExtensionsRes,
-    approvedCountRes,
-    resolvedCountRes,
-    revenueRes,
-    avgDurationRes,
-    avgExtendedRes
-  ] = await Promise.all([
-    supabase.rpc("get_admin_dashboard_metrics"),
-    supabase
-      .from("bookings")
-      .select("id", { count: "exact", head: true })
-      .eq("pricing_model", "hourly"),
-    supabase
-      .from("booking_extensions")
-      .select("id", { count: "exact", head: true }),
-    supabase
-      .from("booking_extensions")
-      .select("id")
-      .in("status", ["approved", "paid", "active", "completed"]),
-    supabase
-      .from("booking_extensions")
-      .select("id")
-      .in("status", ["approved", "rejected", "paid", "active", "completed"]),
-    supabase
-      .from("booking_extensions")
-      .select("additional_amount")
-      .in("status", ["paid", "active", "completed"]),
-    supabase
-      .from("bookings")
-      .select("selected_duration_minutes")
-      .eq("pricing_model", "hourly"),
-    supabase
-      .from("booking_extensions")
-      .select("additional_minutes")
-      .in("status", ["paid", "active", "completed"])
-  ]);
+  // The RPC now aggregates every KPI (including hourly/extension stats) in a
+  // single database round-trip. The page previously ran 7 extra queries and
+  // pulled unbounded rows into Node.js to sum/average them.
+  const metricsRes = await supabase.rpc("get_admin_dashboard_metrics");
 
   if (metricsRes.error || !metricsRes.data) {
     console.error("Failed to fetch dashboard metrics from database RPC:", metricsRes.error);
     throw new Error(metricsRes.error?.message || "Failed to load dashboard metrics.");
   }
 
-  const metricsRaw = metricsRes.data;
-  const totalHourlyBookings = totalHourlyRes.count;
-  const totalExtensions = totalExtensionsRes.count;
-  const approvedCountData = approvedCountRes.data;
-  const resolvedCountData = resolvedCountRes.data;
-  const approvedCount = approvedCountData?.length || 0;
-  const resolvedCount = resolvedCountData?.length || 0;
-  const approvalRate = resolvedCount > 0 ? (approvedCount / resolvedCount) * 100 : 0;
-  const revenueData = revenueRes.data;
-  const extensionRevenue = (revenueData || []).reduce((sum, row) => sum + Number(row.additional_amount || 0), 0);
-  const avgDurationData = avgDurationRes.data;
-  const hourlyBookings = avgDurationData || [];
-  const avgBookingDuration = hourlyBookings.length > 0
-    ? hourlyBookings.reduce((sum, b) => sum + (b.selected_duration_minutes || 0), 0) / hourlyBookings.length
-    : 0;
-  const avgExtendedData = avgExtendedRes.data;
-  const extendedRows = avgExtendedData || [];
-  const avgExtendedDuration = extendedRows.length > 0
-    ? extendedRows.reduce((sum, b) => sum + (b.additional_minutes || 0), 0) / extendedRows.length
-    : 0;
+  const metrics = metricsRes.data as unknown as AdminDashboardMetrics;
 
-  const metrics = metricsRaw as unknown as AdminDashboardMetrics;
+  const totalHourlyBookings = Number(metrics.total_hourly_bookings || 0);
+  const totalExtensions = Number(metrics.total_extensions || 0);
+  const approvedCount = Number(metrics.extension_approved_count || 0);
+  const resolvedCount = Number(metrics.extension_resolved_count || 0);
+  const approvalRate = resolvedCount > 0 ? (approvedCount / resolvedCount) * 100 : 0;
+  const extensionRevenue = Number(metrics.extension_revenue || 0);
+  const avgBookingDuration = Number(metrics.avg_booking_duration || 0);
+  const avgExtendedDuration = Number(metrics.avg_extended_duration || 0);
 
   const monthlyGMV = Number(metrics.monthly_gmv || 0);
   const dailyGMV = Number(metrics.daily_gmv || 0);

@@ -52,6 +52,13 @@ function isAuthPage(pathname: string): boolean {
 // ─── Main session handler ─────────────────────────────────────
 
 export async function updateSession(request: NextRequest) {
+  // Public version metadata: skip the Supabase auth round-trip entirely.
+  // The route reads only public settings and is cached in its handler; the
+  // security headers are still applied by proxy.ts after this returns.
+  if (request.nextUrl.pathname === '/api/version') {
+    return NextResponse.next({ request })
+  }
+
   let supabaseResponse = NextResponse.next({
     request,
   })

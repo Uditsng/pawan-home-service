@@ -1,36 +1,46 @@
 import "@/app/brand-theme.css";
-import { createClient } from "@/utils/supabase/server";
+import { Suspense } from "react";
+import { getAuthenticatedUser, getServerProfile } from "@/utils/supabase/server";
 import PartnerHeader from "@/components/PartnerHeader";
 import PartnerBottomNav from "@/components/PartnerBottomNav";
 import PartnerVisibilityWrapper from "./PartnerVisibilityWrapper";
 
-export default async function PartnerMobileLayout({
+function HeaderFallback() {
+  return (
+    <header
+      aria-hidden="true"
+      className="sticky top-0 z-50 h-16 w-full bg-surface-dim border-b border-outline-variant/15"
+    />
+  );
+}
+
+async function PartnerHeaderSlot() {
+  const [user, profile] = await Promise.all([
+    getAuthenticatedUser(),
+    getServerProfile(),
+  ]);
+
+  return (
+    <PartnerHeader
+      initialStatus={profile?.status || "offline"}
+      avatarUrl={profile?.avatar_url ?? null}
+      userId={user?.id ?? null}
+    />
+  );
+}
+
+export default function PartnerMobileLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const supabase = await createClient();
-  const { data: { user } } = await supabase.auth.getUser();
-
-  let initialStatus = "offline";
-  let avatarUrl: string | null = null;
-  if (user) {
-    const { data: profile } = await supabase
-      .from("profiles")
-      .select("status, avatar_url")
-      .eq("id", user.id)
-      .single();
-    if (profile?.status) {
-      initialStatus = profile.status;
-    }
-    if (profile?.avatar_url) {
-      avatarUrl = profile.avatar_url;
-    }
-  }
-
   return (
     <PartnerVisibilityWrapper
-      header={<PartnerHeader initialStatus={initialStatus} avatarUrl={avatarUrl} />}
+      header={
+        <Suspense fallback={<HeaderFallback />}>
+          <PartnerHeaderSlot />
+        </Suspense>
+      }
       bottomNav={<PartnerBottomNav />}
     >
       {children}

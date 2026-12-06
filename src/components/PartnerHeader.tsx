@@ -12,9 +12,11 @@ interface PartnerHeaderProps {
   initialStatus?: string;
   /** Avatar URL for the mobile profile shortcut (server-fetched). */
   avatarUrl?: string | null;
+  /** Signed-in user id, passed down so NotificationBell skips a client getUser(). */
+  userId?: string | null;
 }
 
-export default function PartnerHeader({ initialStatus = "offline", avatarUrl = null }: PartnerHeaderProps) {
+export default function PartnerHeader({ initialStatus = "offline", avatarUrl = null, userId = null }: PartnerHeaderProps) {
   const pathname = usePathname();
   // Derive isOnline from the real DB status
   const [status, setStatus]         = useState<string>(initialStatus);
@@ -139,7 +141,7 @@ export default function PartnerHeader({ initialStatus = "offline", avatarUrl = n
                 {isPending ? "..." : labelText}
               </span>
             </button>
-            <NotificationBell />
+            <NotificationBell userId={userId} />
             {/* Profile shortcut */}
             <Link
               href="/partner/profile"

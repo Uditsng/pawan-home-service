@@ -68,20 +68,22 @@ export default function MobileSetup() {
     }
   }, []);
 
-  // ─── 0. Keep native splash visible while React hydrates ───
+  // ─── 0. Hide the native splash as soon as React has hydrated ───
+  // The web SplashLoader (short brand fade) covers the hand-off, so we no
+  // longer keep the native splash alive for a fixed 3s timer.
   useEffect(() => {
     if (typeof window === "undefined") return;
-    const keepNativeSplash = async () => {
+    const hideNativeSplash = async () => {
       try {
         const { Capacitor } = await import("@capacitor/core");
         if (!Capacitor.isNativePlatform()) return;
         const { SplashScreen } = await import("@capacitor/splash-screen");
-        await SplashScreen.show();
+        await SplashScreen.hide();
       } catch {
         // Not on native or plugin unavailable — ignore
       }
     };
-    keepNativeSplash();
+    hideNativeSplash();
   }, []);
 
   // ─── 1. Handle Back Button Listener (Depends on path changes) ───

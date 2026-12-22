@@ -216,6 +216,7 @@ export default function JobsClient({
           event: "*",
           schema: "public",
           table: "booking_job_offers",
+          filter: `partner_id=eq.${partnerId}`,
         },
         (payload: RealtimePostgresChangesPayload<Record<string, unknown>>) => {
           if (payload.eventType === "INSERT") {
@@ -231,7 +232,7 @@ export default function JobsClient({
       stopJobRinger();
       void supabase.removeChannel(channel);
     };
-  }, [refreshOffers]);
+  }, [refreshOffers, partnerId]);
 
   // Polling for active jobs, extensions, quotes
   const fetchJobsData = useCallback(async () => {

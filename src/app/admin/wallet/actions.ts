@@ -11,6 +11,74 @@ export interface AdminWalletAdjustResult {
   newBalance?: number;
 }
 
+export interface WalletCustomerOption {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  wallet_cash: number;
+  wallet_bonus: number;
+  wallet_total: number;
+}
+
+interface WalletCustomerRow {
+  id: string;
+  full_name: string | null;
+  phone: string | null;
+  email: string | null;
+  wallet_balance: number | null;
+  wallet_cash_balance: number | null;
+  wallet_bonus_balance: number | null;
+}
+
+/**
+ * Server-side customer lookup for the admin "Adjust Balance" picker.
+ * The page only preloads the top wallet holders, so customers with a ₹0
+ * balance (most of the base) must be searched directly against the table.
+ */
+export async function searchWalletCustomersAction(query: string): Promise<{
+  success: boolean;
+  customers?: WalletCustomerOption[];
+  error?: string;
+}> {
+  await requireAdmin();
+
+  // PostgREST `.or()` treats these characters as filter syntax.
+  const term = String(query || "").replace(/[,()%*\\]/g, "").trim();
+  if (term.length < 2) {
+    return { success: true, customers: [] };
+  }
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("profiles")
+    .select("id, full_name, phone, email, wallet_balance, wallet_cash_balance, wallet_bonus_balance")
+    .eq("role", "customer")
+    .or(`full_name.ilike.%${term}%,phone.ilike.%${term}%,email.ilike.%${term}%`)
+    .order("wallet_balance", { ascending: false })
+    .limit(25);
+
+  if (error) {
+    console.error("Error searching wallet customers:", error);
+    return { success: false, error: "Could not search customers right now." };
+  }
+
+  const rows = (data ?? []) as unknown as WalletCustomerRow[];
+
+  return {
+    success: true,
+    customers: rows.map((c) => ({
+      id: c.id,
+      full_name: c.full_name,
+      phone: c.phone,
+      email: c.email,
+      wallet_cash: Number(c.wallet_cash_balance ?? 0),
+      wallet_bonus: Number(c.wallet_bonus_balance ?? 0),
+      wallet_total: Number(c.wallet_balance ?? 0),
+    })),
+  };
+}
+
 /**
  * Admin wallet adjustment via the `admin_wallet_adjustment` RPC (auth.uid()
  * based is_admin check + atomic ledger write). Never touches booking money.

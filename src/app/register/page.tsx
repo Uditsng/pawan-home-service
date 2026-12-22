@@ -10,8 +10,7 @@ import { sendRegistrationOtp, verifyOtpAndRegister } from "@/app/auth.actions";
 
 // ─── Helpers & Styles ─────────────────────────────────────────
 
-const normalizePhone = (v: string) =>
-  v.replace(/\D/g, "").replace(/^(?:91|0)/, "").slice(0, 10);
+const normalizePhone = (v: string) => v.replace(/\D/g, "").slice(0, 10);
 
 const inputCls =
   "w-full py-3 bg-white/60 backdrop-blur-md rounded-xl text-sm font-semibold text-primary focus:outline-none focus:ring-4 focus:ring-secondary/20 transition-all border border-white focus:border-secondary/50 shadow-xs placeholder:text-on-surface-variant/40";
@@ -296,6 +295,7 @@ function RegisterContent() {
                     inputMode="numeric"
                     autoComplete="tel-national"
                     maxLength={10}
+                    pattern="[0-9]{10}"
                     required
                     value={phone}
                     onChange={(e) => setPhone(normalizePhone(e.target.value))}

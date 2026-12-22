@@ -61,3 +61,7 @@ __pycache__/
 /interview-prep
 /.agents
 /skills-lock.json
+
+# python playwright audit
+/.venv-pw/
+/tests/

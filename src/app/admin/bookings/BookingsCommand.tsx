@@ -531,7 +531,7 @@ export function BookingsCommand({
       b.customer?.phone || "",
       b.partner?.full_name || "Unassigned",
       b.city || "",
-      `₹${b.total_amount.toLocaleString()}`,
+      `₹${b.total_amount.toLocaleString("en-IN")}`,
       b.payment_method || "UPI",
       b.created_at ? formatForCSV(b.created_at) : "",
       b.scheduled_date ? formatForCSV(b.scheduled_date) : "",
@@ -829,10 +829,10 @@ export function BookingsCommand({
             Total Booking Value
           </p>
           <h2 className="text-2xl font-bold text-primary font-headline mt-1.5">
-            ₹{currentGmv.toLocaleString()}
+            ₹{currentGmv.toLocaleString("en-IN")}
           </h2>
           <p className="text-[11px] text-on-surface-variant/85 mt-1 font-normal">
-            ₹{thisMonthGmv.toLocaleString()} this month
+            ₹{thisMonthGmv.toLocaleString("en-IN")} this month
           </p>
         </div>
 
@@ -1142,7 +1142,7 @@ export function BookingsCommand({
                       {/* Col 6: Volume / Financial */}
                       <td className="py-2 px-4 text-right">
                         <p className="text-sm font-bold text-primary font-headline tracking-tighter leading-none">
-                          ₹{booking.total_amount.toLocaleString()}
+                          ₹{booking.total_amount.toLocaleString("en-IN")}
                         </p>
                         {(() => {
                           const method = (booking.payment_method || "").toLowerCase();
@@ -1253,7 +1253,7 @@ export function BookingsCommand({
                   <div className="grid grid-cols-3 gap-2 bg-surface-dim/40 rounded-xl p-2 border border-outline-variant/10">
                     <div className="text-center">
                       <p className="text-[8px] font-black uppercase text-on-surface-variant/40 tracking-wider">Amount</p>
-                      <p className="text-primary font-black text-xs mt-0.5">₹{booking.total_amount.toLocaleString()}</p>
+                      <p className="text-primary font-black text-xs mt-0.5">₹{booking.total_amount.toLocaleString("en-IN")}</p>
                     </div>
                     <div className="text-center">
                       <p className="text-[8px] font-black uppercase text-on-surface-variant/40 tracking-wider">Payment</p>
@@ -1390,7 +1390,7 @@ export function BookingsCommand({
                   BK-{selectedBooking.id.slice(0, 8).toUpperCase()}
                 </h4>
                 <p className="text-xs opacity-80 font-normal mt-1">
-                  {selectedBooking.service?.title || "Home Service"} · ₹{selectedBooking.total_amount.toLocaleString()}
+                  {selectedBooking.service?.title || "Home Service"} · ₹{selectedBooking.total_amount.toLocaleString("en-IN")}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -1604,7 +1604,7 @@ export function BookingsCommand({
                       </div>
                       <div>
                         <p className="text-[9px] font-black uppercase tracking-wider text-on-surface-variant/70">Amount</p>
-                        <p className="text-xs font-bold text-primary mt-1">₹{selectedBooking.total_amount.toLocaleString()}</p>
+                        <p className="text-xs font-bold text-primary mt-1">₹{selectedBooking.total_amount.toLocaleString("en-IN")}</p>
                       </div>
                       <div>
                         <p className="text-[9px] font-black uppercase tracking-wider text-on-surface-variant/70">Payment</p>
@@ -1717,24 +1717,24 @@ export function BookingsCommand({
                           <div className="space-y-2">
                             <div className="flex justify-between items-center text-xs">
                               <span className="text-on-surface-variant/70 font-semibold">Base Price</span>
-                              <span className="font-bold text-primary">₹{Number(bookingPricing.base_price).toLocaleString()}</span>
+                              <span className="font-bold text-primary">₹{Number(bookingPricing.base_price).toLocaleString("en-IN")}</span>
                             </div>
                             {Number(bookingPricing.addons_total) > 0 && (
                               <div className="flex justify-between items-center text-xs">
                                 <span className="text-on-surface-variant/70 font-semibold">Add-ons</span>
-                                <span className="font-bold text-primary">+₹{Number(bookingPricing.addons_total).toLocaleString()}</span>
+                                <span className="font-bold text-primary">+₹{Number(bookingPricing.addons_total).toLocaleString("en-IN")}</span>
                               </div>
                             )}
                             {Number(bookingPricing.travel_fee) > 0 && (
                               <div className="flex justify-between items-center text-xs">
                                 <span className="text-on-surface-variant/70 font-semibold">Travel Fee</span>
-                                <span className="font-bold text-primary">+₹{Number(bookingPricing.travel_fee).toLocaleString()}</span>
+                                <span className="font-bold text-primary">+₹{Number(bookingPricing.travel_fee).toLocaleString("en-IN")}</span>
                               </div>
                             )}
                             {Number(bookingPricing.gst_amount) > 0 && (
                               <div className="flex justify-between items-center text-xs">
                                 <span className="text-on-surface-variant/70 font-semibold">GST</span>
-                                <span className="font-bold text-primary">+₹{Number(bookingPricing.gst_amount).toLocaleString()}</span>
+                                <span className="font-bold text-primary">+₹{Number(bookingPricing.gst_amount).toLocaleString("en-IN")}</span>
                               </div>
                             )}
                             {couponAmt > 0 && (
@@ -1742,7 +1742,7 @@ export function BookingsCommand({
                                 <span className="text-on-surface-variant/70 font-semibold">
                                   Coupon {bookingPricing.coupon_code ? `(${bookingPricing.coupon_code})` : ""}
                                 </span>
-                                <span className="font-bold text-secondary">-₹{couponAmt.toLocaleString()}</span>
+                                <span className="font-bold text-secondary">-₹{couponAmt.toLocaleString("en-IN")}</span>
                               </div>
                             )}
                             {offerAmt > 0 && (
@@ -1750,63 +1750,63 @@ export function BookingsCommand({
                                 <span className="text-on-surface-variant/70 font-semibold">
                                   Offer {bookingPricing.offer_title ? `(${bookingPricing.offer_title})` : ""}
                                 </span>
-                                <span className="font-bold text-secondary">-₹{offerAmt.toLocaleString()}</span>
+                                <span className="font-bold text-secondary">-₹{offerAmt.toLocaleString("en-IN")}</span>
                               </div>
                             )}
                             {Number(bookingPricing.wallet_discount) > 0 && (
                               <div className="flex justify-between items-center text-xs">
                                 <span className="text-on-surface-variant/70 font-semibold">Wallet Discount</span>
-                                <span className="font-bold text-secondary">-₹{Number(bookingPricing.wallet_discount).toLocaleString()}</span>
+                                <span className="font-bold text-secondary">-₹{Number(bookingPricing.wallet_discount).toLocaleString("en-IN")}</span>
                               </div>
                             )}
                             {isNewFeeModel ? (
                               <div className="flex justify-between items-center text-xs">
                                 <span className="text-on-surface-variant/70 font-semibold">Order Fee</span>
-                                <span className="font-bold text-primary">+₹{orderFeeAmount.toLocaleString()}</span>
+                                <span className="font-bold text-primary">+₹{orderFeeAmount.toLocaleString("en-IN")}</span>
                               </div>
                             ) : (
                               feeItems.map((fee) => (
                                 <div key={fee.id} className="flex justify-between items-center text-xs">
                                   <span className="text-on-surface-variant/70 font-semibold">Order Fee — {fee.name}</span>
-                                  <span className="font-bold text-primary">+₹{fee.amount.toLocaleString()}</span>
+                                  <span className="font-bold text-primary">+₹{fee.amount.toLocaleString("en-IN")}</span>
                                 </div>
                               ))
                             )}
                             <div className="border-t border-outline-variant/10 pt-2 mt-2">
                               <div className="flex justify-between items-center text-xs">
                                 <span className="font-bold text-primary">Total Payable</span>
-                                <span className="font-bold text-primary text-sm">₹{totalPayable.toLocaleString()}</span>
+                                <span className="font-bold text-primary text-sm">₹{totalPayable.toLocaleString("en-IN")}</span>
                               </div>
                             </div>
                             <div className="border-t border-outline-variant/10 pt-2 mt-1 space-y-1.5">
                               {walletAmt > 0 ? (
                                 <div className="flex justify-between items-center text-[11px]">
                                   <span className="text-on-surface-variant/70 font-medium">Paid from Wallet</span>
-                                  <span className="font-bold text-success">₹{walletAmt.toLocaleString()}</span>
+                                  <span className="font-bold text-success">₹{walletAmt.toLocaleString("en-IN")}</span>
                                 </div>
                               ) : null}
                               {actualOnlinePaid > 0 ? (
                                 <div className="flex justify-between items-center text-[11px]">
                                   <span className="text-on-surface-variant/70 font-medium">Paid Online</span>
-                                  <span className="font-bold text-primary">₹{actualOnlinePaid.toLocaleString()}</span>
+                                  <span className="font-bold text-primary">₹{actualOnlinePaid.toLocaleString("en-IN")}</span>
                                 </div>
                               ) : null}
                               {actualCashPaid > 0 ? (
                                 <div className="flex justify-between items-center text-[11px]">
                                   <span className="text-on-surface-variant/70 font-medium">Paid in Cash</span>
-                                  <span className="font-bold text-success">₹{actualCashPaid.toLocaleString()}</span>
+                                  <span className="font-bold text-success">₹{actualCashPaid.toLocaleString("en-IN")}</span>
                                 </div>
                               ) : null}
                               {cashDue > 0 ? (
                                 <div className="flex justify-between items-center text-[11px]">
                                   <span className="text-on-surface-variant/70 font-medium">Cash Due on Completion</span>
-                                  <span className="font-bold text-amber-600">₹{cashDue.toLocaleString()}</span>
+                                  <span className="font-bold text-amber-600">₹{cashDue.toLocaleString("en-IN")}</span>
                                 </div>
                               ) : null}
                               {pendingOnline > 0 ? (
                                 <div className="flex justify-between items-center text-[11px]">
                                   <span className="text-on-surface-variant/70 font-medium">Payment Pending</span>
-                                  <span className="font-bold text-amber-600">₹{pendingOnline.toLocaleString()}</span>
+                                  <span className="font-bold text-amber-600">₹{pendingOnline.toLocaleString("en-IN")}</span>
                                 </div>
                               ) : null}
                               {isPartiallyPaid && (

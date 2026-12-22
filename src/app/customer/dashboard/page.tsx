@@ -24,7 +24,12 @@ export default async function CustomerDashboard() {
     getCachedCategories(),
     getCachedUpcomingServices(),
     getCachedPlatformSettings(),
-    supabase.from("offers").select("*").eq("status", "active").order("created_at", { ascending: false }).limit(6),
+    supabase
+      .from("offers")
+      .select("id, code, title, description, display_text, offer_type, purchase_price, benefit_value, max_discount, status, valid_from, valid_until")
+      .eq("status", "active")
+      .order("created_at", { ascending: false })
+      .limit(6),
     user
       ? supabase.from("offer_entitlements").select("offer_id").eq("customer_id", user.id).limit(50)
       : Promise.resolve({ data: [] }),

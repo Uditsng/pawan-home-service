@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useRef, useEffect } from "react";
-import { adminAdjustWalletAction } from "./actions";
+import { adminAdjustWalletAction, searchWalletCustomersAction } from "./actions";
 
 export interface AdminWalletCustomer {
   id: string;
@@ -20,7 +20,7 @@ interface WalletAdminClientProps {
 type AdjustStatus = "idle" | "loading" | "success" | "error";
 
 export default function WalletAdminClient({ customers }: WalletAdminClientProps) {
-  const [selectedUserId, setSelectedUserId] = useState("");
+  const [selectedCustomer, setSelectedCustomer] = useState<AdminWalletCustomer | null>(null);
   const [amount, setAmount] = useState("");
   const [balanceType, setBalanceType] = useState<"cash" | "bonus">("cash");
   const [reason, setReason] = useState("");
@@ -28,22 +28,82 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
   const [message, setMessage] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [remoteCustomers, setRemoteCustomers] = useState<AdminWalletCustomer[]>([]);
+  const [remoteQuery, setRemoteQuery] = useState("");
+  const isSearching = isOpen && searchQuery.trim().length >= 2 && remoteQuery !== searchQuery.trim();
 
   const dropdownRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
 
-  const selectedCustomer = customers.find((c) => c.id === selectedUserId) ?? null;
+  // Prefer the freshest copy so balances update after an adjustment, but keep
+  // the selection even when it came from a remote search result.
+  const activeCustomer = selectedCustomer
+    ? customers.find((c) => c.id === selectedCustomer.id) ??
+      remoteCustomers.find((c) => c.id === selectedCustomer.id) ??
+      selectedCustomer
+    : null;
 
   const filteredCustomers = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     if (!q) return customers;
-    return customers.filter((c) => {
+
+    const matchesQuery = (c: AdminWalletCustomer) => {
       const nameMatch = (c.full_name || "").toLowerCase().includes(q);
       const phoneMatch = (c.phone || "").toLowerCase().includes(q);
       const emailMatch = (c.email || "").toLowerCase().includes(q);
       return nameMatch || phoneMatch || emailMatch;
-    });
-  }, [customers, searchQuery]);
+    };
+
+    // Remote results are only trusted for the exact term they were fetched for,
+    // so a stale response can never leak into a newer search.
+    const remoteForQuery = remoteQuery === searchQuery.trim() ? remoteCustomers : [];
+
+    const seen = new Set<string>();
+    const merged: AdminWalletCustomer[] = [];
+    for (const c of [...customers.filter(matchesQuery), ...remoteForQuery]) {
+      if (seen.has(c.id)) continue;
+      seen.add(c.id);
+      merged.push(c);
+    }
+    return merged;
+  }, [customers, searchQuery, remoteCustomers, remoteQuery]);
+
+  // The page only preloads the top wallet holders, so customers with a ₹0
+  // balance are searched server-side on demand.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!isOpen || q.length < 2) return;
+
+    let cancelled = false;
+
+    const timer = setTimeout(async () => {
+      const res = await searchWalletCustomersAction(q);
+      if (cancelled) return;
+
+      if (res.success && res.customers) {
+        setRemoteCustomers(
+          res.customers.map((c) => ({
+            id: c.id,
+            full_name: c.full_name,
+            phone: c.phone,
+            email: c.email,
+            wallet_cash: c.wallet_cash,
+            wallet_bonus: c.wallet_bonus,
+            wallet_total: c.wallet_total,
+          }))
+        );
+      } else {
+        setRemoteCustomers([]);
+      }
+      // Mark the term as resolved either way so the spinner cannot hang.
+      setRemoteQuery(q);
+    }, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchQuery, isOpen]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -76,7 +136,7 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
   }, [isOpen]);
 
   const handleSubmit = async () => {
-    if (!selectedUserId.trim()) {
+    if (!selectedCustomer) {
       setStatus("error");
       setMessage("Choose a customer.");
       return;
@@ -91,7 +151,7 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
     setMessage("");
 
     const formData = new FormData();
-    formData.set("user_id", selectedUserId);
+    formData.set("user_id", selectedCustomer.id);
     formData.set("amount", amount);
     formData.set("balance_type", balanceType);
     formData.set("reason", reason);
@@ -135,17 +195,17 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
           aria-haspopup="listbox"
           aria-expanded={isOpen}
         >
-          {selectedCustomer ? (
+          {activeCustomer ? (
             <div className="flex items-center gap-2 min-w-0 flex-1">
               <span className="material-symbols-outlined text-base text-primary/70 shrink-0">
                 person
               </span>
               <span className="text-primary truncate">
-                {selectedCustomer.full_name || "Unknown"}
-                {selectedCustomer.phone ? ` (${selectedCustomer.phone})` : ""}
+                {activeCustomer.full_name || "Unknown"}
+                {activeCustomer.phone ? ` (${activeCustomer.phone})` : ""}
               </span>
               <span className="ml-auto text-xs font-bold text-primary shrink-0">
-                ₹{selectedCustomer.wallet_total.toLocaleString("en-IN")}
+                ₹{activeCustomer.wallet_total.toLocaleString("en-IN")}
               </span>
             </div>
           ) : (
@@ -155,19 +215,19 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
           )}
 
           <div className="flex items-center gap-1 shrink-0">
-            {selectedCustomer && (
+            {activeCustomer && (
               <span
                 role="button"
                 tabIndex={0}
                 onClick={(e) => {
                   e.stopPropagation();
-                  setSelectedUserId("");
+                  setSelectedCustomer(null);
                   setSearchQuery("");
                 }}
                 onKeyDown={(e) => {
                   if (e.key === "Enter" || e.key === " ") {
                     e.stopPropagation();
-                    setSelectedUserId("");
+                    setSelectedCustomer(null);
                     setSearchQuery("");
                   }
                 }}
@@ -205,7 +265,11 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
                     if (e.key === "Enter") {
                       e.preventDefault();
                       if (filteredCustomers.length > 0) {
-                        setSelectedUserId(filteredCustomers[0].id);
+                        const first = filteredCustomers[0];
+                        setSelectedCustomer(first);
+                        setRemoteCustomers((prev) =>
+                          prev.some((r) => r.id === first.id) ? prev : [...prev, first]
+                        );
                         setIsOpen(false);
                       }
                     }
@@ -229,24 +293,36 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
             {/* Customers List / Empty State */}
             <div className="max-h-60 overflow-y-auto divide-y divide-outline-variant/10">
               {filteredCustomers.length === 0 ? (
-                <div className="py-6 px-4 text-center text-on-surface-variant/60">
-                  <span className="material-symbols-outlined text-3xl block mb-1 opacity-40">
-                    person_search
-                  </span>
-                  <p className="text-xs font-semibold text-primary">No customers found</p>
-                  <p className="text-[10px] mt-0.5 opacity-70">
-                    No matching customer for &ldquo;{searchQuery}&rdquo;
-                  </p>
-                </div>
+                isSearching ? (
+                  <div className="py-6 px-4 text-center text-on-surface-variant/60">
+                    <span className="material-symbols-outlined text-3xl block mb-1 opacity-40 animate-spin">
+                      progress_activity
+                    </span>
+                    <p className="text-xs font-semibold text-primary">Searching…</p>
+                  </div>
+                ) : (
+                  <div className="py-6 px-4 text-center text-on-surface-variant/60">
+                    <span className="material-symbols-outlined text-3xl block mb-1 opacity-40">
+                      person_search
+                    </span>
+                    <p className="text-xs font-semibold text-primary">No customers found</p>
+                    <p className="text-[10px] mt-0.5 opacity-70">
+                      No matching customer for &ldquo;{searchQuery}&rdquo;
+                    </p>
+                  </div>
+                )
               ) : (
                 filteredCustomers.map((c) => {
-                  const isSelected = c.id === selectedUserId;
+                  const isSelected = c.id === selectedCustomer?.id;
                   return (
                     <button
                       key={c.id}
                       type="button"
                       onClick={() => {
-                        setSelectedUserId(c.id);
+                        setSelectedCustomer(c);
+                        setRemoteCustomers((prev) =>
+                          prev.some((r) => r.id === c.id) ? prev : [...prev, c]
+                        );
                         setIsOpen(false);
                       }}
                       className={`w-full text-left px-3.5 py-2.5 hover:bg-surface-container transition-colors flex items-center justify-between gap-3 cursor-pointer ${
@@ -258,7 +334,11 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
                           {c.full_name || "Unknown"}
                         </p>
                         <div className="flex items-center gap-1.5 text-[10px] text-on-surface-variant/60 truncate mt-0.5">
-                          {c.phone ? <span>+91 {c.phone}</span> : <span>No phone</span>}
+                          {c.phone ? (
+                            <span>{c.phone.startsWith("+") ? c.phone : `+91 ${c.phone}`}</span>
+                          ) : (
+                            <span>No phone</span>
+                          )}
                           {c.email && (
                             <>
                               <span>·</span>
@@ -284,9 +364,9 @@ export default function WalletAdminClient({ customers }: WalletAdminClientProps)
         )}
       </div>
 
-      {selectedCustomer && (
+      {activeCustomer && (
         <p className="text-[10px] font-bold text-on-surface-variant bg-surface px-3 py-2 rounded-xl">
-          Cash ₹{selectedCustomer.wallet_cash.toLocaleString("en-IN")} · Bonus ₹{selectedCustomer.wallet_bonus.toLocaleString("en-IN")} · Total ₹{selectedCustomer.wallet_total.toLocaleString("en-IN")}
+          Cash ₹{activeCustomer.wallet_cash.toLocaleString("en-IN")} · Bonus ₹{activeCustomer.wallet_bonus.toLocaleString("en-IN")} · Total ₹{activeCustomer.wallet_total.toLocaleString("en-IN")}
         </p>
       )}
 

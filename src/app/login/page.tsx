@@ -9,8 +9,7 @@ import { Button } from "@/components/ui/Button";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { loginWithPhone } from "@/app/auth.actions";
 
-const normalizePhone = (v: string) =>
-  v.replace(/\D/g, "").replace(/^(?:91|0)/, "").slice(0, 10);
+const normalizePhone = (v: string) => v.replace(/\D/g, "").slice(0, 10);
 
 function LoginForm() {
   const searchParams = useSearchParams();
@@ -103,6 +102,7 @@ function LoginForm() {
                   inputMode="numeric"
                   autoComplete="tel-national"
                   maxLength={10}
+                  pattern="[0-9]{10}"
                   required
                   value={phone}
                   onChange={(e) => setPhone(normalizePhone(e.target.value))}

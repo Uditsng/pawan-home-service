@@ -17,16 +17,20 @@ import {
 import { createClient } from "@/utils/supabase/server";
 import { getCurrentProfile } from "@/utils/supabase/auth-checks";
 import { ComingSoonPage } from "@/components/ComingSoonPage";
-import { fetchPlatformSettings } from "@/lib/engines/platformSettingsEngine";
+import { getCachedPlatformSettings } from "@/lib/engines/platformSettingsEngine";
 
 export default async function ServiceDetailsPage({ params }: { params: Promise<{ category: string, serviceId: string }> }) {
   const resolvedParams = await params;
 
   const supabase = await createClient();
 
-  const [service, platformSettings] = await Promise.all([
+  const [service, platformSettings, reviews, variants, addons, rules] = await Promise.all([
     getCachedServiceDetails(resolvedParams.serviceId),
-    fetchPlatformSettings(supabase),
+    getCachedPlatformSettings(),
+    getCachedServiceReviews(resolvedParams.serviceId),
+    getCachedServiceVariants(resolvedParams.serviceId),
+    getCachedServiceAddons(resolvedParams.serviceId),
+    getCachedPricingRules(resolvedParams.serviceId),
   ]);
 
   if (!service) {
@@ -76,7 +80,6 @@ export default async function ServiceDetailsPage({ params }: { params: Promise<{
   }
 
   // Fetch approved reviews from cache
-  const reviews = await getCachedServiceReviews(resolvedParams.serviceId);
   const totalReviewsCount = reviews.length;
   const averageRating = totalReviewsCount > 0
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / totalReviewsCount).toFixed(1)
@@ -92,13 +95,6 @@ export default async function ServiceDetailsPage({ params }: { params: Promise<{
   const avgBehaviour = getCategoryAverage('behaviour_rating');
   const avgTimeliness = getCategoryAverage('timeliness_rating');
   const avgValue = getCategoryAverage('value_rating');
-
-  // Fetch variants, addons, and surcharge rules in parallel from cache
-  const [variants, addons, rules] = await Promise.all([
-    getCachedServiceVariants(resolvedParams.serviceId),
-    getCachedServiceAddons(resolvedParams.serviceId),
-    getCachedPricingRules(resolvedParams.serviceId)
-  ]);
 
   const content = service.page_content || {};
   const iconName = service.subcategories?.icon_name || "sparkles";

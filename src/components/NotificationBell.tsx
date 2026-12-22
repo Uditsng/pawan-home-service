@@ -182,6 +182,7 @@ export default function NotificationBell({ userId: initialUserId = null }: { use
           event: "*",
           schema: "public",
           table: "notifications",
+          filter: `user_id=eq.${userId}`,
         },
         (payload: RealtimePostgresChangesPayload<AppNotification>) => {
           if (isDev) {

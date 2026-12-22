@@ -239,12 +239,12 @@ export default function InvoicesConsole({
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/15 shadow-sm">
           <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/70">Total Invoiced</p>
-          <p className="text-2xl font-bold text-primary font-headline mt-1">₹{totalInvoiced.toLocaleString()}</p>
+          <p className="text-2xl font-bold text-primary font-headline mt-1">₹{totalInvoiced.toLocaleString("en-IN")}</p>
           <p className="text-[10px] text-on-surface-variant/40 font-bold mt-1">{invoiceCount} invoices</p>
         </div>
         <div className="bg-surface-container-lowest p-4 rounded-xl border border-outline-variant/15 shadow-sm">
           <p className="text-[10px] font-black uppercase tracking-widest text-on-surface-variant/70">GST Collected</p>
-          <p className="text-2xl font-bold text-primary font-headline mt-1">₹{totalGst.toLocaleString()}</p>
+          <p className="text-2xl font-bold text-primary font-headline mt-1">₹{totalGst.toLocaleString("en-IN")}</p>
           <div className="flex items-center gap-1.5 mt-1">
             <span className="w-1.5 h-1.5 rounded-full bg-secondary" />
             <span className="text-[10px] font-black text-secondary uppercase tracking-widest">Tax Summary</span>
@@ -574,7 +574,7 @@ export default function InvoicesConsole({
                     </span>
                   </div>
                   <div className="text-[9px] text-on-surface-variant/60 font-medium">
-                    <p>{b.customer_name} · ₹{b.total_amount.toLocaleString()}</p>
+                    <p>{b.customer_name} · ₹{b.total_amount.toLocaleString("en-IN")}</p>
                     {b.scheduled_date && <p>{formatBookingScheduledDate(b.scheduled_date)}</p>}
                   </div>
                   <button
